@@ -1,11 +1,12 @@
 # XS 插件集 · DeepSeek Harness
 
-两个给 [DeepSeek Harness](https://github.com/deepseek-ai) 用的本地插件。装完刷新页面即生效。
+三个给 [DeepSeek Harness](https://github.com/deepseek-ai) 用的本地插件。装完刷新页面即生效。
 
 | 插件 | 作用 | 侧边栏入口 |
 | --- | --- | --- |
 | **xs-sidebar-shelf** 侧边栏收纳盒 | 把侧边栏那一大堆插件入口收进一个按钮，进去再逐个打开 | 面板列表（`plugins` 下面一位） |
 | **xs-stop-that-shit** STOP THAT SHIT 守卫 | 任务边界守卫：拦住范围膨胀、无用防御、意图越界、任务打转 | 盾牌图标 + 侧栏底部快捷开关 |
+| **xs-dev-diary** 开发者日记 | 对话顶部居中一枚太空舱胶囊，点开是开发者日记工作台：网状图 / 树状图 / 时间轴三视图，节点可拖可连，分组球还能布尔融合与套娃 | 侧栏「开发者日记」+ 顶部胶囊 |
 
 ---
 
@@ -87,6 +88,54 @@ repeatLimit: 3      # 同参重复上限，0 = 关闭
 
 ---
 
+## 三、xs-dev-diary — 开发者日记
+
+### 它解决什么
+
+一个项目做久了，做过什么、为什么这么做、当时用了什么工具、哪张截图对应哪次改动，全散在几十轮对话里。翻记录像考古。
+
+这个插件把开发过程变成一张能看、能拖的图：Agent 边干边记，你自己也能往上加。
+
+### 行为
+
+**① 顶部太空舱**
+
+对话页窗口正上方居中一枚胶囊（注册在 `shell.overlay`，不受滚动容器裁剪）：舱窗里一颗黄灯，录制时变红并脉冲；右侧显示节点数。点开是下拉窗：Agent 记录开关、最近 6 条、打开工作台。
+
+**② 工作台三视图**
+
+- **网状图**：自写力导向（斥力 + 弹簧 + 中心引力，alpha 衰减到阈值自动停机），节点是彩色胶囊，可拖拽 / 滚轮缩放 / 拖背景平移，坐标存 localStorage。
+- **树状图**：按 `contains` 边建父子，主干 + 枝条，折叠展开。
+- **时间轴**：一条贯穿的渐变色主轴，日期圆点钉在轴上。
+
+三者共用一层工作台底：工程纸网格 + 半调网点 + 四角彩色光斑 + 顶部五色跑道。
+
+**③ 分组与套娃**
+
+根层按 **对话**（默认）或 **按类型**聚成球，球半径随节点数增长。球可以拖：
+
+- **⚭ 布尔**：goo 滤镜（高斯模糊 + 对比度拉升），两球重叠过半自动融合成一坨，中点浮 `∪ 总数` 标签。
+- **↔ 连线**：跨类关系画灰色虚线 + 数字；球右侧的「＋」把手可以手动拉黄色实线 + 关系名，点中点标签可删。
+- **◎ 套娃**：拖进球心弹「＋」、拖出弹「−」；缩进去的球按 `0.78^层数` 变小，容纳的球按子球半径和撑大，解除后双向复原。
+
+**④ 自己写**
+
+「＋ 新建节点」（或按 `N`）、节点右键（重命名 / 编辑 / 删除）、连线右键（删除 / 拉出支链）、球右键（重命名 / 进入）。支链从线的贝塞尔中点长出来。
+
+### 怎么实现的
+
+- **Host**：日记存 `$DSH_HOME/dev-diary/diary.json`（串行写队列 + 临时文件 rename 原子替换）；`dev_diary` 工具做增删改查；`ctx.inject(['webServer'])` 注册 `/xs-dev-diary/api`（GET 全量 / POST 操作）与 `/xs-dev-diary/shot`（本地截图直出，限 png/jpg/webp/gif/bmp，16MB）。
+- **录制开关**：开启时每轮把「当前日记状态 + 该怎么记」作为动态 runtime context 注入 prompt，换个会话它也会自己记。
+- **Client**：`shell.overlay` 放胶囊，`main` 放工作台；两端走同源 HTTP，Client 每 5 秒轮询并在 focus / visibilitychange 时立刻刷新。
+- **不白屏**：工作台与网状图各包一层 ErrorBoundary，崩溃写进 `~/.dsh/dev-diary/errors.log`，只坏那一块。
+
+### 已知限制
+
+- 交互全部基于指针事件，触屏未专门适配。
+- 套娃关系、球坐标、手动球连线存在浏览器 localStorage，不跨设备同步；节点本身在 Host 的 JSON 里。
+
+---
+
 ## Demo
 
 未开发完善的插件放在 [`Demo/`](Demo/) 里，和上面两个成品分开。
@@ -106,6 +155,7 @@ repeatLimit: 3      # 同参重复上限，0 = 关闭
 ```
 plugin_manager install_bundle  target=<绝对路径>/packages/xs-sidebar-shelf
 plugin_manager install_bundle  target=<绝对路径>/packages/xs-stop-that-shit
+plugin_manager install_bundle  target=<绝对路径>/packages/xs-dev-diary
 plugin_manager install_bundle  target=<绝对路径>/Demo/xs-steer-pass
 ```
 
@@ -126,6 +176,7 @@ plugin_manager install_bundle  target=<绝对路径>/Demo/xs-steer-pass
 packages/
   xs-sidebar-shelf/       收纳盒（Host 空壳 + Client 全量 UI）
   xs-stop-that-shit/      守卫（Host 工具与 pre-execute 守卫 + Client 控制台）
+  xs-dev-diary/           开发者日记（Host 存储 / 工具 / HTTP 桥 + Client 胶囊与工作台）
     research/             上游规则拆解与提示词压缩版
 Demo/
   xs-steer-pass/          插队通行证（未闭环；含 subprocess 中止补丁）
