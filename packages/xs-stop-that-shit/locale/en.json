@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "STOP THAT SHIT guard",
+    "description": "Task-boundary guard that blocks scope creep, useless hardening, intent violations and task thrashing, with a sidebar switch."
+  }
+}
