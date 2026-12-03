@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Queue steer pass",
+    "description": "Inject queued messages into the running turn immediately: a queue strip under the composer with per-row and steer-all controls, plus Ctrl/Cmd+Shift+Enter anywhere."
+  }
+}

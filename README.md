@@ -87,6 +87,18 @@ repeatLimit: 3      # 同参重复上限，0 = 关闭
 
 ---
 
+## Demo
+
+未开发完善的插件放在 [`Demo/`](Demo/) 里，和上面两个成品分开。
+
+| 插件 | 状态 |
+| --- | --- |
+| **[xs-steer-pass](Demo/xs-steer-pass/)** 插队通行证 | UI 与轮询已就位，`steer` 未闭环（消息进不了 `next-step`）。附带一个**已验证有效**的 subprocess 中止补丁 |
+
+细节见 [`Demo/README.md`](Demo/README.md)。
+
+---
+
 ## 安装
 
 插件是普通的 DSH bundle（`package.json` 里声明 `dsh.bundle.patch`），用 Plugin Manager 安装即可：
@@ -94,6 +106,7 @@ repeatLimit: 3      # 同参重复上限，0 = 关闭
 ```
 plugin_manager install_bundle  target=<绝对路径>/packages/xs-sidebar-shelf
 plugin_manager install_bundle  target=<绝对路径>/packages/xs-stop-that-shit
+plugin_manager install_bundle  target=<绝对路径>/Demo/xs-steer-pass
 ```
 
 安装后 **刷新页面** 加载 Client 半边。
@@ -114,6 +127,8 @@ packages/
   xs-sidebar-shelf/       收纳盒（Host 空壳 + Client 全量 UI）
   xs-stop-that-shit/      守卫（Host 工具与 pre-execute 守卫 + Client 控制台）
     research/             上游规则拆解与提示词压缩版
+Demo/
+  xs-steer-pass/          插队通行证（未闭环；含 subprocess 中止补丁）
 ```
 
 ## 许可

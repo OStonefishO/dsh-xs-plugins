@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Queue steer pass">
+  <defs>
+    <linearGradient id="xsSteerPassStroke" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#7b5cff"/>
+      <stop offset="0.55" stop-color="#2f8bff"/>
+      <stop offset="1" stop-color="#1fd1c4"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="none" stroke="url(#xsSteerPassStroke)" stroke-width="3.2" opacity="0.5"/>
+  <g fill="none" stroke="url(#xsSteerPassStroke)" stroke-width="4.2" stroke-linecap="round">
+    <path d="M13 21h20"/>
+    <path d="M13 32h14"/>
+    <path d="M13 43h20"/>
+  </g>
+  <path d="M42 13 30 35h9l-3 16 14-24h-9l1-14Z" fill="url(#xsSteerPassStroke)" stroke="none"/>
+</svg>
