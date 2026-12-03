@@ -113,6 +113,9 @@ window.__ModuleLoader__.load({
       'menu.delete': '删除',
       'menu.enter': '进入这一组',
       'menu.autoLink': '自动关系',
+      'menu.line': '连线',
+      'menu.detach': '断开与主轴的连接',
+      'menu.reconnect': '重新连到主轴',
       'menu.solidify': '固化成手动连线',
       'zoom.in': '放大',
       'zoom.out': '缩小',
@@ -233,6 +236,9 @@ window.__ModuleLoader__.load({
       'menu.delete': 'Delete',
       'menu.enter': 'Enter this group',
       'menu.autoLink': 'Derived relation',
+      'menu.line': 'Link',
+      'menu.detach': 'Detach from axis',
+      'menu.reconnect': 'Reconnect to axis',
       'menu.solidify': 'Turn into a manual link',
       'zoom.in': 'Zoom in',
       'zoom.out': 'Zoom out',
@@ -2964,11 +2970,16 @@ window.__ModuleLoader__.load({
     }
 
     function TimelineView(props) {
-      const { nodes, edges, selectedId, onSelect, onLink, t, scope, kindGroups, onEnter } = props;
+      const { nodes, edges, selectedId, onSelect, onLink, onRemoveLink, t, scope, kindGroups, onEnter } = props;
       const [offsets, setOffsets] = useState(() => {
         const saved = readJson('xs-dev-diary:axis-offsets', null);
         return saved && typeof saved === 'object' ? saved : {};
       });
+      const [detached, setDetached] = useState(() => {
+        const saved = readJson('xs-dev-diary:axis-detached', null);
+        return Array.isArray(saved) ? saved : [];
+      });
+      const [lineMenu, setLineMenu] = useState(null);
       const [linkFrom, setLinkFrom] = useState(null);
       const [linkHover, setLinkHover] = useState(null);
       const [pick, setPick] = useState(null);
@@ -3095,6 +3106,12 @@ window.__ModuleLoader__.load({
               strokeWidth: 1.7,
               opacity: 0.6,
               strokeDasharray: '5 5',
+              style: { pointerEvents: 'stroke', cursor: 'pointer' },
+              onContextMenu: (event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                setLineMenu({ kind: 'edge', id: edge.id, x: event.clientX, y: event.clientY });
+              },
             });
           })),
         ...ordered.map((node) => {
@@ -3111,8 +3128,25 @@ window.__ModuleLoader__.load({
               dragRef.current = { id: node.id, startY: event.clientY, base: offset, moved: false };
             },
           }, [
-            h('span', { key: 'dot', className: 'xsdd-haxis-dot' }),
-            h('span', { key: 'stem', className: 'xsdd-haxis-stem' }),
+            h('span', {
+              key: 'dot',
+              className: 'xsdd-haxis-dot',
+              onContextMenu: (event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                setLineMenu({ kind: 'stem', id: node.id, x: event.clientX, y: event.clientY });
+              },
+            }),
+            h('span', {
+              key: 'stem',
+              className: 'xsdd-haxis-stem',
+              style: detached.includes(node.id) ? { display: 'none' } : undefined,
+              onContextMenu: (event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                setLineMenu({ kind: 'stem', id: node.id, x: event.clientX, y: event.clientY });
+              },
+            }),
             h('div', {
               key: 'card',
               className: 'xsdd-haxis-card xsdd-haxis-card--float',
@@ -3137,6 +3171,35 @@ window.__ModuleLoader__.load({
             ]),
           ]);
         }),
+        lineMenu !== null ? h(MiniMenu, {
+          key: 'line-menu',
+          x: lineMenu.x,
+          y: lineMenu.y,
+          title: t('menu.line'),
+          items: lineMenu.kind === 'edge'
+            ? [{
+              key: 'del',
+              label: t('menu.delete'),
+              danger: true,
+              onClick: () => {
+                if (typeof onRemoveLink === 'function') onRemoveLink(lineMenu.id);
+              },
+            }]
+            : [{
+              key: 'toggle',
+              label: detached.includes(lineMenu.id) ? t('menu.reconnect') : t('menu.detach'),
+              onClick: () => {
+                setDetached((prev) => {
+                  const next = prev.includes(lineMenu.id)
+                    ? prev.filter((id) => id !== lineMenu.id)
+                    : [...prev, lineMenu.id];
+                  writeJson('xs-dev-diary:axis-detached', next);
+                  return next;
+                });
+              },
+            }],
+          onClose: () => setLineMenu(null),
+        }) : null,
         pick !== null ? h(RelationPicker, {
           key: 'axis-pick',
           fromTitle: (byId.get(pick.from) || {}).title || '',
@@ -3914,6 +3977,7 @@ window.__ModuleLoader__.load({
                 selectedId,
                 onSelect: setSelectedId,
                 onLink: createLink,
+                onRemoveLink: removeLink,
                 scope,
                 kindGroups,
                 onEnter: enterScope,
