@@ -116,6 +116,7 @@ window.__ModuleLoader__.load({
       'menu.line': '连线',
       'menu.detach': '断开与主轴的连接',
       'menu.reconnect': '重新连到主轴',
+      'menu.linkFrom': '拉一条线连接到…',
       'menu.solidify': '固化成手动连线',
       'zoom.in': '放大',
       'zoom.out': '缩小',
@@ -239,6 +240,7 @@ window.__ModuleLoader__.load({
       'menu.line': 'Link',
       'menu.detach': 'Detach from axis',
       'menu.reconnect': 'Reconnect to axis',
+      'menu.linkFrom': 'Draw a link to…',
       'menu.solidify': 'Turn into a manual link',
       'zoom.in': 'Zoom in',
       'zoom.out': 'Zoom out',
@@ -547,7 +549,7 @@ window.__ModuleLoader__.load({
       '.xsdd-haxis-item--center .xsdd-haxis-stem{top:260px;height:30px;}',
       '.xsdd-haxis-card--float{position:relative;}',
       '.xsdd-haxis-item[data-hover="true"] .xsdd-haxis-card{border-color:#FFD400;box-shadow:0 0 0 3px rgba(255,212,0,.3),6px 6px 0 var(--xsdd-ink);}',
-      '.xsdd-haxis-item[data-dragging="true"]{pointer-events:none;opacity:.9;}',
+      '.xsdd-haxis-item[data-dragging="true"]{opacity:.9;}',
       '.xsdd-haxis-tail{position:absolute;left:50%;bottom:-13px;margin-left:-12px;width:24px;height:24px;border-radius:50%;border:2px solid var(--xsdd-ink);background:var(--tone);color:#101014;font:inherit;font-size:15px;font-weight:800;line-height:1;cursor:crosshair;padding:0;opacity:.5;transition:opacity .14s ease,transform .14s cubic-bezier(.34,1.56,.64,1);}',
       '.xsdd-haxis-card:hover .xsdd-haxis-tail{opacity:1;transform:scale(1.12);}',
       '.xsdd-zoombox{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);z-index:6;display:flex;flex-direction:row;gap:6px;align-items:center;padding:4px 6px;border-radius:999px;border:1.5px solid var(--xsdd-ink);background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 88%,transparent);backdrop-filter:blur(6px);box-shadow:3px 3px 0 var(--xsdd-ink);}',
@@ -3028,6 +3030,7 @@ window.__ModuleLoader__.load({
       const [lineMenu, setLineMenu] = useState(null);
       const [ghost, setGhost] = useState(null);
       const [draggingId, setDraggingId] = useState(null);
+      const [cardMenu, setCardMenu] = useState(null);
       const [linkFrom, setLinkFrom] = useState(null);
       const [linkHover, setLinkHover] = useState(null);
       const [pick, setPick] = useState(null);
@@ -3041,11 +3044,32 @@ window.__ModuleLoader__.load({
       useEffect(() => { writeJson('xs-dev-diary:axis-offsets', offsets); }, [offsets]);
 
       useEffect(() => {
-        const findTarget = (event) => {
-          const element = document.elementFromPoint(event.clientX, event.clientY);
-          if (!element) return null;
-          const card = element.closest('[data-node-id]');
-          return card ? card.getAttribute('data-node-id') : null;
+        const onKey = (event) => {
+          if (event.key !== 'Escape' || !linkRef.current) return;
+          linkRef.current = null;
+          setLinkFrom(null);
+          setLinkHover(null);
+          setGhost(null);
+        };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+      }, []);
+
+      useEffect(() => {
+        const findTarget = (event, excludeId) => {
+          const host = hostRef.current;
+          if (!host) return null;
+          const cards = host.querySelectorAll('[data-card-id]');
+          for (const card of cards) {
+            const id = card.getAttribute('data-card-id');
+            if (!id || id === excludeId) continue;
+            const rect = card.getBoundingClientRect();
+            if (event.clientX >= rect.left && event.clientX <= rect.right
+              && event.clientY >= rect.top && event.clientY <= rect.bottom) {
+              return id;
+            }
+          }
+          return null;
         };
 
         const onMove = (event) => {
@@ -3060,7 +3084,7 @@ window.__ModuleLoader__.load({
           }
           const link = linkRef.current;
           if (link) {
-            const target = findTarget(event);
+            const target = findTarget(event, link.from);
             link.x = event.clientX;
             link.y = event.clientY;
             const host = hostRef.current;
@@ -3090,7 +3114,9 @@ window.__ModuleLoader__.load({
           const link = linkRef.current;
           if (link) {
             linkRef.current = null;
-            const target = findTarget(event);
+            dragRef.current = null;
+            setDraggingId(null);
+            const target = findTarget(event, link.from);
             setLinkFrom(null);
             setLinkHover(null);
             setGhost(null);
@@ -3108,7 +3134,7 @@ window.__ModuleLoader__.load({
             onSelect(drag.id);
             return;
           }
-          const dropTarget = findTarget(event);
+          const dropTarget = findTarget(event, drag.id);
           if (dropTarget && dropTarget !== drag.id) {
             setPick({ from: drag.id, to: dropTarget, x: event.clientX, y: event.clientY });
           }
@@ -3143,7 +3169,7 @@ window.__ModuleLoader__.load({
         ref: hostRef,
         onPointerDown: (event) => {
           if (event.button !== 0) return;
-          if (event.target.closest('[data-node-id]')) return;
+          if (!event.altKey && event.target.closest('[data-node-id]')) return;
           const host = event.currentTarget;
           panRef.current = {
             startX: event.clientX,
@@ -3209,6 +3235,11 @@ window.__ModuleLoader__.load({
               setDraggingId(node.id);
               dragRef.current = { id: node.id, startY: event.clientY, base: offset, moved: false };
             },
+            onContextMenu: (event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              setCardMenu({ id: node.id, x: event.clientX, y: event.clientY });
+            },
           }, [
             h('span', {
               key: 'dot',
@@ -3232,6 +3263,7 @@ window.__ModuleLoader__.load({
             h('div', {
               key: 'card',
               className: 'xsdd-haxis-card xsdd-haxis-card--float',
+              'data-card-id': node.id,
               style: { transform: `translateY(${offset}px)` },
             }, [
               h('span', { key: 'time', className: 'xsdd-haxis-time' }, relativeTime(node.createdAt, t)),
@@ -3254,6 +3286,29 @@ window.__ModuleLoader__.load({
             ]),
           ]);
         }),
+        cardMenu !== null ? h(MiniMenu, {
+          key: 'card-menu',
+          x: cardMenu.x,
+          y: cardMenu.y,
+          title: t('menu.node'),
+          items: [
+            {
+              key: 'linkfrom',
+              label: t('menu.linkFrom'),
+              onClick: () => {
+                linkRef.current = { from: cardMenu.id, x: cardMenu.x, y: cardMenu.y };
+                setLinkFrom({ from: cardMenu.id, x: cardMenu.x, y: cardMenu.y });
+                setGhost(null);
+              },
+            },
+            {
+              key: 'select',
+              label: t('detail.edit'),
+              onClick: () => onSelect(cardMenu.id),
+            },
+          ],
+          onClose: () => setCardMenu(null),
+        }) : null,
         lineMenu !== null ? h(MiniMenu, {
           key: 'line-menu',
           x: lineMenu.x,
