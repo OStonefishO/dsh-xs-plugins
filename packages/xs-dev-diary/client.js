@@ -537,7 +537,7 @@ window.__ModuleLoader__.load({
       '.xsdd-haxis-time{font-size:10px;font-weight:700;color:var(--dsw-alias-label-secondary);}',
       '.xsdd-haxis-title{font-size:12.5px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}',
       '.xsdd-haxis-body{font-size:11px;line-height:1.5;color:var(--dsw-alias-label-secondary);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;}',
-      '.xsdd-haxis--center{height:560px;min-height:560px;padding:0 34px;overflow-y:hidden;align-items:flex-start;}',
+      '.xsdd-haxis--center{height:560px;min-height:560px;padding:0 34px;overflow-y:auto;align-items:flex-start;}',
       '.xsdd-axis-edges{position:absolute;left:0;top:0;pointer-events:none;overflow:visible;}',
       '.xsdd-haxis--station{display:block;padding:0;overflow:auto;height:100%;}',
       '.xsdd-station{position:absolute;width:268px;border:none;background:transparent;padding:0;cursor:grab;font:inherit;color:inherit;text-align:left;display:flex;flex-direction:column;}',
@@ -3213,15 +3213,37 @@ window.__ModuleLoader__.load({
         ghost !== null && linkFrom !== null ? (() => {
           const index = indexOf.get(linkFrom.from);
           if (index === undefined) return null;
-          return h('path', {
-            key: 'ghost',
-            d: `M ${xOf(index)} ${AXIS_Y + 46} L ${ghost.x} ${ghost.y}`,
-            fill: 'none',
-            stroke: '#FFD400',
-            strokeWidth: 2.4,
-            strokeDasharray: '7 6',
-            opacity: 0.95,
-          });
+          const startX = xOf(index);
+          const startY = AXIS_Y + 34 + (Number(offsets[linkFrom.from]) || 0) + 120;
+          return h('g', { key: 'ghost' }, [
+            h('circle', {
+              key: 'from',
+              cx: startX,
+              cy: startY,
+              r: 5,
+              fill: '#FFD400',
+              stroke: '#101014',
+              strokeWidth: 1.6,
+            }),
+            h('path', {
+              key: 'line',
+              d: `M ${startX} ${startY} L ${ghost.x} ${ghost.y}`,
+              fill: 'none',
+              stroke: '#FFD400',
+              strokeWidth: 2.4,
+              strokeDasharray: '7 6',
+              opacity: 0.95,
+            }),
+            h('circle', {
+              key: 'to',
+              cx: ghost.x,
+              cy: ghost.y,
+              r: 6,
+              fill: 'none',
+              stroke: '#FFD400',
+              strokeWidth: 2,
+            }),
+          ]);
         })() : null,
         ...ordered.map((node) => {
           const offset = Number(offsets[node.id]) || 0;
@@ -3284,9 +3306,19 @@ window.__ModuleLoader__.load({
                   event.stopPropagation();
                   event.preventDefault();
                   const rect = event.currentTarget.getBoundingClientRect();
+                  const host = hostRef.current;
+                  let start = null;
+                  if (host) {
+                    const box = host.getBoundingClientRect();
+                    const z = Number(zoom) || 1;
+                    start = {
+                      x: (rect.left + rect.width / 2 - box.left) / z + host.scrollLeft,
+                      y: (rect.top + rect.height / 2 - box.top) / z + host.scrollTop,
+                    };
+                  }
                   linkRef.current = { from: node.id, x: rect.left, y: rect.top };
                   setLinkFrom({ from: node.id, x: rect.left, y: rect.top });
-                  setGhost(null);
+                  setGhost(start);
                 },
               }, '＋'),
             ]),
@@ -3311,6 +3343,19 @@ window.__ModuleLoader__.load({
               key: 'select',
               label: t('detail.edit'),
               onClick: () => onSelect(cardMenu.id),
+            },
+            {
+              key: 'stem',
+              label: detached.includes(cardMenu.id) ? t('menu.reconnect') : t('menu.detach'),
+              onClick: () => {
+                setDetached((prev) => {
+                  const next = prev.includes(cardMenu.id)
+                    ? prev.filter((id) => id !== cardMenu.id)
+                    : [...prev, cardMenu.id];
+                  writeJson('xs-dev-diary:axis-detached', next);
+                  return next;
+                });
+              },
             },
           ],
           onClose: () => setCardMenu(null),
