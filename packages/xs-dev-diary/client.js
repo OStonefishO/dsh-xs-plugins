@@ -2792,9 +2792,10 @@ window.__ModuleLoader__.load({
     }
 
     function GroupGrid(props) {
-      const { groups, t, onEnter, variant, edges } = props;
+      const { groups, t, onEnter, onRemoveLink, variant, edges } = props;
       const mode = variant === 'axis' ? 'axis' : 'grid';
       const hostRef = useRef(null);
+      const [lineMenu, setLineMenu] = useState(null);
       const [box, setBox] = useState({ w: 1200, h: 620 });
       const [positions, setPositions] = useState(() => {
         const saved = readJson('xs-dev-diary:stations', null);
@@ -2926,7 +2927,21 @@ window.__ModuleLoader__.load({
           const bx = right.x + CARD_W / 2;
           const d = `M ${ax} ${axisY} C ${ax} ${axisY - 64} ${bx} ${axisY - 64} ${bx} ${axisY}`;
           return h('g', { key }, [
-            h('path', { key: 'p', d, fill: 'none', stroke: '#FFD400', strokeWidth: 1.8, opacity: 0.55, strokeDasharray: '5 5' }),
+            h('path', {
+              key: 'p',
+              d,
+              fill: 'none',
+              stroke: '#FFD400',
+              strokeWidth: 1.8,
+              opacity: 0.55,
+              strokeDasharray: '5 5',
+              style: { pointerEvents: 'stroke', cursor: 'pointer' },
+              onContextMenu: (event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                setLineMenu({ pairKey: key, x: event.clientX, y: event.clientY });
+              },
+            }),
             h('text', {
               key: 'n',
               x: (ax + bx) / 2,
@@ -2967,11 +2982,35 @@ window.__ModuleLoader__.load({
           }),
           h('span', { key: 'card', className: 'xsdd-haxis-card' }, cardBody(group)),
         ])),
+        lineMenu !== null ? h(MiniMenu, {
+          key: 'station-line-menu',
+          x: lineMenu.x,
+          y: lineMenu.y,
+          title: t('menu.line'),
+          items: [{
+            key: 'del',
+            label: t('menu.delete'),
+            danger: true,
+            onClick: () => {
+              const key = lineMenu.pairKey;
+              const ids = (edges ?? []).filter((edge) => {
+                const a = kindOf.get(edge.from);
+                const b = kindOf.get(edge.to);
+                if (!a || !b || a === b) return false;
+                return (a < b ? `${a}|${b}` : `${b}|${a}`) === key;
+              }).map((edge) => edge.id);
+              for (const id of ids) {
+                if (typeof onRemoveLink === 'function') onRemoveLink(id);
+              }
+            },
+          }],
+          onClose: () => setLineMenu(null),
+        }) : null,
       ]);
     }
 
     function TimelineView(props) {
-      const { nodes, edges, selectedId, onSelect, onLink, onRemoveLink, t, scope, kindGroups, onEnter } = props;
+      const { nodes, edges, zoom, selectedId, onSelect, onLink, onRemoveLink, t, scope, kindGroups, onEnter } = props;
       const [offsets, setOffsets] = useState(() => {
         const saved = readJson('xs-dev-diary:axis-offsets', null);
         return saved && typeof saved === 'object' ? saved : {};
@@ -2981,6 +3020,7 @@ window.__ModuleLoader__.load({
         return Array.isArray(saved) ? saved : [];
       });
       const [lineMenu, setLineMenu] = useState(null);
+      const [ghost, setGhost] = useState(null);
       const [linkFrom, setLinkFrom] = useState(null);
       const [linkHover, setLinkHover] = useState(null);
       const [pick, setPick] = useState(null);
@@ -3016,6 +3056,15 @@ window.__ModuleLoader__.load({
             const target = findTarget(event);
             link.x = event.clientX;
             link.y = event.clientY;
+            const host = hostRef.current;
+            const z = Number(zoom) || 1;
+            if (host) {
+              const box = host.getBoundingClientRect();
+              setGhost({
+                x: (event.clientX - box.left) / z + host.scrollLeft,
+                y: (event.clientY - box.top) / z + host.scrollTop,
+              });
+            }
             setLinkFrom({ from: link.from, x: event.clientX, y: event.clientY });
             setLinkHover(target && target !== link.from ? target : null);
             return;
@@ -3037,6 +3086,7 @@ window.__ModuleLoader__.load({
             const target = findTarget(event);
             setLinkFrom(null);
             setLinkHover(null);
+            setGhost(null);
             if (target && target !== link.from) {
               setPick({ from: link.from, to: target, x: event.clientX, y: event.clientY });
             }
@@ -3045,7 +3095,14 @@ window.__ModuleLoader__.load({
           const drag = dragRef.current;
           dragRef.current = null;
           if (!drag) return;
-          if (!drag.moved) onSelect(drag.id);
+          if (!drag.moved) {
+            onSelect(drag.id);
+            return;
+          }
+          const dropTarget = findTarget(event);
+          if (dropTarget && dropTarget !== drag.id) {
+            setPick({ from: drag.id, to: dropTarget, x: event.clientX, y: event.clientY });
+          }
         };
 
         window.addEventListener('pointermove', onMove);
@@ -3057,7 +3114,7 @@ window.__ModuleLoader__.load({
       }, [onSelect]);
 
       if (scope === null && kindGroups.length > 1) {
-        return h(GroupGrid, { groups: kindGroups, edges, t, onEnter, variant: 'axis' });
+        return h(GroupGrid, { groups: kindGroups, edges, onRemoveLink, t, onEnter, variant: 'axis' });
       }
 
       const ordered = nodes.slice().sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
@@ -3115,6 +3172,19 @@ window.__ModuleLoader__.load({
               },
             });
           })),
+        ghost !== null && linkFrom !== null ? (() => {
+          const index = indexOf.get(linkFrom.from);
+          if (index === undefined) return null;
+          return h('path', {
+            key: 'ghost',
+            d: `M ${xOf(index)} ${AXIS_Y + 46} L ${ghost.x} ${ghost.y}`,
+            fill: 'none',
+            stroke: '#FFD400',
+            strokeWidth: 2.4,
+            strokeDasharray: '7 6',
+            opacity: 0.95,
+          });
+        })() : null,
         ...ordered.map((node) => {
           const offset = Number(offsets[node.id]) || 0;
           return h('div', {
@@ -3975,6 +4045,7 @@ window.__ModuleLoader__.load({
                 key: 'line',
                 nodes: filtered,
                 edges: visibleEdges,
+                zoom,
                 selectedId,
                 onSelect: setSelectedId,
                 onLink: createLink,
