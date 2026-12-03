@@ -529,17 +529,21 @@ window.__ModuleLoader__.load({
       '.xsdd-haxis-title{font-size:12.5px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}',
       '.xsdd-haxis-body{font-size:11px;line-height:1.5;color:var(--dsw-alias-label-secondary);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;}',
       '.xsdd-haxis--center{height:560px;min-height:560px;padding:0 34px;overflow-y:hidden;align-items:flex-start;}',
+      '.xsdd-axis-edges{position:absolute;left:0;top:0;pointer-events:none;overflow:visible;}',
+      '.xsdd-haxis--station{display:block;padding:0;overflow:auto;height:100%;}',
+      '.xsdd-station{position:absolute;width:268px;border:none;background:transparent;padding:0;cursor:grab;font:inherit;color:inherit;text-align:left;display:flex;flex-direction:column;}',
+      '.xsdd-station:active{cursor:grabbing;}',
       '.xsdd-haxis--center .xsdd-haxis-line{top:260px;}',
       '.xsdd-haxis-item--center{padding-top:260px;height:100%;}',
       '.xsdd-haxis-item--center .xsdd-haxis-dot{top:251px;}',
       '.xsdd-haxis-item--center .xsdd-haxis-stem{top:260px;height:30px;}',
       '.xsdd-haxis-card--float{position:relative;}',
       '.xsdd-haxis-item[data-hover="true"] .xsdd-haxis-card{border-color:#FFD400;box-shadow:0 0 0 3px rgba(255,212,0,.3),6px 6px 0 var(--xsdd-ink);}',
-      '.xsdd-haxis-tail{position:absolute;right:-11px;bottom:-11px;width:22px;height:22px;border-radius:50%;border:2px solid var(--xsdd-ink);background:var(--tone);color:#101014;font:inherit;font-size:13px;font-weight:800;line-height:1;cursor:crosshair;padding:0;opacity:0;transition:opacity .14s ease;}',
-      '.xsdd-haxis-card:hover .xsdd-haxis-tail{opacity:1;}',
-      '.xsdd-zoombox{position:absolute;right:16px;bottom:14px;z-index:6;display:flex;flex-direction:column;gap:6px;}',
-      '.xsdd-zoombox button{width:38px;height:30px;border-radius:12px;border:1.5px solid var(--xsdd-ink);background:var(--dsw-alias-bg-layer-1);color:inherit;font:inherit;font-size:12px;font-weight:800;cursor:pointer;box-shadow:2px 2px 0 var(--xsdd-ink);}',
-      '.xsdd-zoombox button:hover{border-color:#FFD400;color:#FFD400;}',
+      '.xsdd-haxis-tail{position:absolute;left:50%;bottom:-13px;margin-left:-12px;width:24px;height:24px;border-radius:50%;border:2px solid var(--xsdd-ink);background:var(--tone);color:#101014;font:inherit;font-size:15px;font-weight:800;line-height:1;cursor:crosshair;padding:0;opacity:.5;transition:opacity .14s ease,transform .14s cubic-bezier(.34,1.56,.64,1);}',
+      '.xsdd-haxis-card:hover .xsdd-haxis-tail{opacity:1;transform:scale(1.12);}',
+      '.xsdd-zoombox{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);z-index:6;display:flex;flex-direction:row;gap:6px;align-items:center;padding:4px 6px;border-radius:999px;border:1.5px solid var(--xsdd-ink);background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 88%,transparent);backdrop-filter:blur(6px);box-shadow:3px 3px 0 var(--xsdd-ink);}',
+      '.xsdd-zoombox button{height:26px;min-width:30px;border-radius:999px;border:none;background:transparent;color:inherit;font:inherit;font-size:12px;font-weight:800;cursor:pointer;padding:0 8px;}',
+      '.xsdd-zoombox button:hover{color:#FFD400;}',
       '.xsdd-line::before{content:"";position:absolute;left:28px;top:22px;bottom:26px;width:2px;border-radius:2px;background:linear-gradient(180deg,#FFD400,#FF4D6D,#00D1FF,#7C4DFF,#00E38C);opacity:.38;}',
       '.xsdd-error{font-size:12px;color:#FF4D6D;padding:10px 14px;}',
     ].join('\n');
@@ -2780,10 +2784,66 @@ window.__ModuleLoader__.load({
     }
 
     function GroupGrid(props) {
-      const { groups, t, onEnter, variant } = props;
-      const mode = variant === 'tree' || variant === 'axis' ? variant : 'grid';
+      const { groups, t, onEnter, variant, edges } = props;
+      const mode = variant === 'axis' ? 'axis' : 'grid';
+      const hostRef = useRef(null);
+      const [box, setBox] = useState({ w: 1200, h: 620 });
+      const [positions, setPositions] = useState(() => {
+        const saved = readJson('xs-dev-diary:stations', null);
+        return saved && typeof saved === 'object' ? saved : {};
+      });
+      const dragRef = useRef(null);
+      const positionsRef = useRef(positions);
+      positionsRef.current = positions;
 
-      const body = (group) => [
+      useEffect(() => {
+        if (mode === 'grid') return undefined;
+        const host = hostRef.current;
+        if (!host) return undefined;
+        const update = () => setBox({ w: host.clientWidth || 1200, h: host.clientHeight || 620 });
+        update();
+        if (typeof ResizeObserver === 'function') {
+          const observer = new ResizeObserver(update);
+          observer.observe(host);
+          return () => observer.disconnect();
+        }
+        window.addEventListener('resize', update);
+        return () => window.removeEventListener('resize', update);
+      }, [mode]);
+
+      useEffect(() => {
+        if (mode === 'grid') return undefined;
+        const onMove = (event) => {
+          const drag = dragRef.current;
+          if (!drag) return;
+          const dx = event.clientX - drag.startX;
+          const dy = event.clientY - drag.startY;
+          if (!drag.moved && Math.abs(dx) + Math.abs(dy) < 5) return;
+          drag.moved = true;
+          setPositions((prev) => ({
+            ...prev,
+            [drag.kind]: { x: Math.max(0, drag.base.x + dx), y: drag.base.y },
+          }));
+        };
+        const onUp = () => {
+          const drag = dragRef.current;
+          dragRef.current = null;
+          if (!drag) return;
+          if (drag.moved) {
+            writeJson('xs-dev-diary:stations', positionsRef.current);
+          } else {
+            onEnter(drag.kind);
+          }
+        };
+        window.addEventListener('pointermove', onMove);
+        window.addEventListener('pointerup', onUp);
+        return () => {
+          window.removeEventListener('pointermove', onMove);
+          window.removeEventListener('pointerup', onUp);
+        };
+      }, [mode, onEnter]);
+
+      const cardBody = (group) => [
         h('span', { key: 'top', className: 'xsdd-group-top' }, [
           h('span', { key: 'ball', className: 'xsdd-group-ball', style: { background: group.color } }),
           h('span', { key: 'chip', className: 'xsdd-group-name' }, group.label),
@@ -2803,27 +2863,101 @@ window.__ModuleLoader__.load({
           className: 'xsdd-group-card',
           style: { borderColor: group.color },
           onClick: () => onEnter(group.kind),
-        }, body(group))));
+        }, cardBody(group))));
       }
 
-      return h('div', { className: 'xsdd-haxis' }, [
-        h('div', { key: 'line', className: 'xsdd-haxis-line' }),
-        ...groups.map((group) => h('button', {
+      const CARD_W = 268;
+      const GAP = 26;
+      const axisY = Math.max(200, Math.round(box.h / 2));
+      const totalW = groups.length * CARD_W + Math.max(0, groups.length - 1) * GAP;
+      const startX = Math.max(34, Math.round((box.w - totalW) / 2));
+
+      const items = groups.map((group, index) => {
+        const home = positions[group.kind] ?? { x: startX + index * (CARD_W + GAP) };
+        return { group, x: home.x, y: axisY + 36 };
+      });
+
+      const byKind = new Map(items.map((item) => [item.group.kind, item]));
+      const kindOf = new Map();
+      for (const group of groups) {
+        for (const node of group.nodes) kindOf.set(node.id, group.kind);
+      }
+      const pairCount = new Map();
+      for (const edge of edges ?? []) {
+        const a = kindOf.get(edge.from);
+        const b = kindOf.get(edge.to);
+        if (!a || !b || a === b) continue;
+        const key = a < b ? `${a}|${b}` : `${b}|${a}`;
+        pairCount.set(key, (pairCount.get(key) ?? 0) + 1);
+      }
+
+      const contentH = Math.max(items.reduce((max, item) => Math.max(max, item.y), axisY) + 380, box.h);
+      const contentW = Math.max(items.reduce((max, item) => Math.max(max, item.x + CARD_W), box.w) + 60, box.w);
+
+      return h('div', {
+        className: 'xsdd-haxis xsdd-haxis--station',
+        ref: hostRef,
+        style: { height: `${contentH}px` },
+      }, [
+        h('div', { key: 'rail', className: 'xsdd-haxis-line', style: { top: `${axisY}px` } }),
+        h('svg', {
+          key: 'edges',
+          className: 'xsdd-axis-edges',
+          width: contentW,
+          height: contentH,
+        }, Array.from(pairCount.entries()).map(([key, count]) => {
+          const [a, b] = key.split('|');
+          const left = byKind.get(a);
+          const right = byKind.get(b);
+          if (!left || !right) return null;
+          const ax = left.x + CARD_W / 2;
+          const bx = right.x + CARD_W / 2;
+          const d = `M ${ax} ${axisY} C ${ax} ${axisY - 64} ${bx} ${axisY - 64} ${bx} ${axisY}`;
+          return h('g', { key }, [
+            h('path', { key: 'p', d, fill: 'none', stroke: '#FFD400', strokeWidth: 1.8, opacity: 0.55, strokeDasharray: '5 5' }),
+            h('text', {
+              key: 'n',
+              x: (ax + bx) / 2,
+              y: axisY - 68,
+              textAnchor: 'middle',
+              style: { fontSize: '9.5px', fontWeight: 800, fill: 'var(--dsw-alias-label-secondary)' },
+            }, String(count)),
+          ]);
+        })),
+        ...items.map(({ group, x, y }) => h('button', {
           key: group.kind,
           type: 'button',
-          className: 'xsdd-haxis-item',
-          style: { '--tone': group.color },
-          onClick: () => onEnter(group.kind),
+          className: 'xsdd-station',
+          style: { left: `${x}px`, top: `${y}px`, '--tone': group.color },
+          onPointerDown: (event) => {
+            event.stopPropagation();
+            if (event.button !== 0) return;
+            dragRef.current = {
+              kind: group.kind,
+              startX: event.clientX,
+              startY: event.clientY,
+              base: { x, y },
+              moved: false,
+            };
+          },
         }, [
-          h('span', { key: 'dot', className: 'xsdd-haxis-dot' }),
-          h('span', { key: 'stem', className: 'xsdd-haxis-stem' }),
-          h('span', { key: 'card', className: 'xsdd-haxis-card' }, body(group)),
+          h('span', {
+            key: 'dot',
+            className: 'xsdd-haxis-dot',
+            style: { top: `${axisY - y - 9}px` },
+          }),
+          h('span', {
+            key: 'stem',
+            className: 'xsdd-haxis-stem',
+            style: { top: `${axisY - y}px`, height: '36px' },
+          }),
+          h('span', { key: 'card', className: 'xsdd-haxis-card' }, cardBody(group)),
         ])),
       ]);
     }
 
     function TimelineView(props) {
-      const { nodes, selectedId, onSelect, onLink, t, scope, kindGroups, onEnter } = props;
+      const { nodes, edges, selectedId, onSelect, onLink, t, scope, kindGroups, onEnter } = props;
       const [offsets, setOffsets] = useState(() => {
         const saved = readJson('xs-dev-diary:axis-offsets', null);
         return saved && typeof saved === 'object' ? saved : {};
@@ -2904,11 +3038,20 @@ window.__ModuleLoader__.load({
       }, [onSelect]);
 
       if (scope === null && kindGroups.length > 1) {
-        return h(GroupGrid, { groups: kindGroups, t, onEnter, variant: 'axis' });
+        return h(GroupGrid, { groups: kindGroups, edges, t, onEnter, variant: 'axis' });
       }
 
       const ordered = nodes.slice().sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
       const byId = new Map(ordered.map((node) => [node.id, node]));
+
+      const indexOf = new Map(ordered.map((node, index) => [node.id, index]));
+      const ITEM_W = 268;
+      const ITEM_GAP = 22;
+      const PAD = 34;
+      const AXIS_Y = 260;
+      const RAIL_Y = 244;
+      const xOf = (index) => PAD + index * (ITEM_W + ITEM_GAP) + ITEM_W / 2;
+      const contentWidth = PAD * 2 + ordered.length * ITEM_W + Math.max(0, ordered.length - 1) * ITEM_GAP;
 
       return h('div', {
         className: 'xsdd-haxis xsdd-haxis--center',
@@ -2926,6 +3069,27 @@ window.__ModuleLoader__.load({
         },
       }, [
         h('div', { key: 'line', className: 'xsdd-haxis-line' }),
+        h('svg', {
+          key: 'edges',
+          className: 'xsdd-axis-edges',
+          width: contentWidth,
+          height: 560,
+        }, (edges ?? [])
+          .filter((edge) => indexOf.has(edge.from) && indexOf.has(edge.to))
+          .map((edge) => {
+            const ax = xOf(indexOf.get(edge.from));
+            const bx = xOf(indexOf.get(edge.to));
+            const d = `M ${ax} ${AXIS_Y} L ${ax} ${RAIL_Y} L ${bx} ${RAIL_Y} L ${bx} ${AXIS_Y}`;
+            return h('path', {
+              key: edge.id,
+              d,
+              fill: 'none',
+              stroke: '#FFD400',
+              strokeWidth: 1.7,
+              opacity: 0.6,
+              strokeDasharray: '5 5',
+            });
+          })),
         ...ordered.map((node) => {
           const offset = Number(offsets[node.id]) || 0;
           return h('div', {
@@ -3739,6 +3903,7 @@ window.__ModuleLoader__.load({
             : h(TimelineView, {
               key: 'line',
               nodes: filtered,
+              edges: visibleEdges,
               selectedId,
               onSelect: setSelectedId,
               onLink: createLink,
@@ -3768,11 +3933,11 @@ window.__ModuleLoader__.load({
         body,
         view === 'net' ? null : h('div', { key: 'zoombox', className: 'xsdd-zoombox' }, [
           h('button', {
-            key: 'in',
+            key: 'out',
             type: 'button',
-            title: t('zoom.in'),
-            onClick: () => setZoom((value) => Math.min(1.6, Math.round((value + 0.1) * 10) / 10)),
-          }, '＋'),
+            title: t('zoom.out'),
+            onClick: () => setZoom((value) => Math.max(0.5, Math.round((value - 0.1) * 10) / 10)),
+          }, '－'),
           h('button', {
             key: 'reset',
             type: 'button',
@@ -3780,11 +3945,11 @@ window.__ModuleLoader__.load({
             onClick: () => setZoom(1),
           }, `${Math.round(zoom * 100)}%`),
           h('button', {
-            key: 'out',
+            key: 'in',
             type: 'button',
-            title: t('zoom.out'),
-            onClick: () => setZoom((value) => Math.max(0.5, Math.round((value - 0.1) * 10) / 10)),
-          }, '－'),
+            title: t('zoom.in'),
+            onClick: () => setZoom((value) => Math.min(1.6, Math.round((value + 0.1) * 10) / 10)),
+          }, '＋'),
         ]),
         h('div', { key: 'legend', className: 'xsdd-legend' }, KIND_ORDER.map((kind) => h('span', {
           key: kind,
