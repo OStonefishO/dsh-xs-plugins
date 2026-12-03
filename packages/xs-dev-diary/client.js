@@ -512,6 +512,8 @@ window.__ModuleLoader__.load({
       '.xsdd-plant:hover{filter:brightness(1.06) drop-shadow(0 6px 16px rgba(0,0,0,.32));}',
       '.xsdd-plant[data-dragging="true"]{cursor:grabbing;filter:drop-shadow(0 12px 26px rgba(0,0,0,.55));z-index:3;}',
       '.xsdd-plant-label{font-size:12px;font-weight:800;margin-top:-12px;max-width:224px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}',
+      '.xsdd-forest,.xsdd-haxis{cursor:grab;}',
+      '.xsdd-forest:active,.xsdd-haxis:active{cursor:grabbing;}',
       '.xsdd-group-item{display:block;font-size:11px;opacity:.72;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}',
       '.xsdd-daygroup::before{content:none;}',
       '.xsdd-haxis{position:relative;flex:1;min-height:0;box-sizing:border-box;display:flex;gap:22px;padding:76px 34px 44px;overflow-x:auto;overflow-y:hidden;background-image:linear-gradient(to right,color-mix(in srgb,currentColor 7%,transparent) 1px,transparent 1px),linear-gradient(to bottom,color-mix(in srgb,currentColor 7%,transparent) 1px,transparent 1px);background-size:88px 88px;}',
@@ -1646,6 +1648,13 @@ window.__ModuleLoader__.load({
       });
       const zoomRef = useRef(zoom);
       zoomRef.current = zoom;
+      const [pan, setPan] = useState(() => {
+        const saved = readJson('xs-dev-diary:ballpan', null);
+        return saved && typeof saved === 'object' ? saved : { x: 0, y: 0 };
+      });
+      const panRef = useRef(null);
+      const panOffsetRef = useRef(pan);
+      panOffsetRef.current = pan;
       const [ballLinks, setBallLinks] = useState(() => {
         const saved = readJson('xs-dev-diary:balllinks', null);
         return Array.isArray(saved) ? saved : [];
@@ -1813,8 +1822,9 @@ window.__ModuleLoader__.load({
           if (!host) return;
           const box = host.getBoundingClientRect();
           const z = zoomRef.current || 1;
-          const x = (event.clientX - box.left) / z;
-          const y = (event.clientY - box.top) / z;
+          const offset = panOffsetRef.current;
+          const x = (event.clientX - box.left) / z - offset.x;
+          const y = (event.clientY - box.top) / z - offset.y;
           drag.x = x;
           drag.y = y;
           setLinkDrag({ from: drag.from, x, y });
@@ -1846,6 +1856,15 @@ window.__ModuleLoader__.load({
 
       useEffect(() => {
         const onMove = (event) => {
+          if (panRef.current) {
+            const panDrag = panRef.current;
+            const z = zoomRef.current || 1;
+            setPan({
+              x: panDrag.base.x + (event.clientX - panDrag.startX) / z,
+              y: panDrag.base.y + (event.clientY - panDrag.startY) / z,
+            });
+            return;
+          }
           const drag = dragRef.current;
           if (!drag) return;
           const z = zoomRef.current || 1;
@@ -1867,6 +1886,14 @@ window.__ModuleLoader__.load({
         };
 
         const onUp = () => {
+          if (panRef.current) {
+            panRef.current = null;
+            setPan((value) => {
+              writeJson('xs-dev-diary:ballpan', value);
+              return value;
+            });
+            return;
+          }
           const drag = dragRef.current;
           dragRef.current = null;
           setDropTarget(null);
@@ -2041,7 +2068,11 @@ window.__ModuleLoader__.load({
         h('svg', {
           key: 'svg',
           className: 'xsdd-svg',
-          style: { cursor: 'default' },
+          style: { cursor: 'grab', transform: `translate(${pan.x}px, ${pan.y}px)` },
+          onPointerDown: (event) => {
+            if (event.button !== 0) return;
+            panRef.current = { startX: event.clientX, startY: event.clientY, base: pan };
+          },
         }, [
           h('defs', { key: 'defs' }, h('filter', { id: 'xsdd-goo-filter', x: '-40%', y: '-40%', width: '180%', height: '180%' }, [
             h('feGaussianBlur', { key: 'blur', in: 'SourceGraphic', stdDeviation: 14, result: 'blur' }),
@@ -2566,6 +2597,7 @@ window.__ModuleLoader__.load({
         return saved && typeof saved === 'object' ? saved : {};
       });
       const dragRef = useRef(null);
+      const panRef = useRef(null);
       const positionsRef = useRef(positions);
       positionsRef.current = positions;
 
@@ -2585,6 +2617,15 @@ window.__ModuleLoader__.load({
 
       useEffect(() => {
         const onMove = (event) => {
+          const pan = panRef.current;
+          if (pan) {
+            const host = hostRef.current;
+            if (host) {
+              host.scrollLeft = pan.left - (event.clientX - pan.startX);
+              host.scrollTop = pan.top - (event.clientY - pan.startY);
+            }
+            return;
+          }
           const drag = dragRef.current;
           if (!drag) return;
           const dx = event.clientX - drag.startX;
@@ -2597,6 +2638,7 @@ window.__ModuleLoader__.load({
           }));
         };
         const onUp = () => {
+          panRef.current = null;
           const drag = dragRef.current;
           dragRef.current = null;
           if (!drag) return;
@@ -2632,6 +2674,16 @@ window.__ModuleLoader__.load({
         className: 'xsdd-forest',
         ref: hostRef,
         style: { height: `${Math.max(contentHeight, box.h)}px` },
+        onPointerDown: (event) => {
+          if (event.button !== 0) return;
+          const host = event.currentTarget;
+          panRef.current = {
+            startX: event.clientX,
+            startY: event.clientY,
+            left: host.scrollLeft,
+            top: host.scrollTop,
+          };
+        },
       }, items.map(({ group, x, y }) => h('button', {
         key: group.kind,
         type: 'button',
@@ -2781,6 +2833,8 @@ window.__ModuleLoader__.load({
       const [pick, setPick] = useState(null);
       const dragRef = useRef(null);
       const linkRef = useRef(null);
+      const panRef = useRef(null);
+      const hostRef = useRef(null);
       const offsetsRef = useRef(offsets);
       offsetsRef.current = offsets;
 
@@ -2795,6 +2849,15 @@ window.__ModuleLoader__.load({
         };
 
         const onMove = (event) => {
+          const pan = panRef.current;
+          if (pan) {
+            const host = hostRef.current;
+            if (host) {
+              host.scrollLeft = pan.left - (event.clientX - pan.startX);
+              host.scrollTop = pan.top - (event.clientY - pan.startY);
+            }
+            return;
+          }
           const link = linkRef.current;
           if (link) {
             const target = findTarget(event);
@@ -2814,6 +2877,7 @@ window.__ModuleLoader__.load({
         };
 
         const onUp = (event) => {
+          panRef.current = null;
           const link = linkRef.current;
           if (link) {
             linkRef.current = null;
@@ -2846,7 +2910,21 @@ window.__ModuleLoader__.load({
       const ordered = nodes.slice().sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
       const byId = new Map(ordered.map((node) => [node.id, node]));
 
-      return h('div', { className: 'xsdd-haxis xsdd-haxis--center' }, [
+      return h('div', {
+        className: 'xsdd-haxis xsdd-haxis--center',
+        ref: hostRef,
+        onPointerDown: (event) => {
+          if (event.button !== 0) return;
+          if (event.target.closest('[data-node-id]')) return;
+          const host = event.currentTarget;
+          panRef.current = {
+            startX: event.clientX,
+            startY: event.clientY,
+            left: host.scrollLeft,
+            top: host.scrollTop,
+          };
+        },
+      }, [
         h('div', { key: 'line', className: 'xsdd-haxis-line' }),
         ...ordered.map((node) => {
           const offset = Number(offsets[node.id]) || 0;
