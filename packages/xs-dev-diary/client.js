@@ -539,6 +539,7 @@ window.__ModuleLoader__.load({
       '.xsdd-axis-edges{position:absolute;left:0;top:0;pointer-events:none;overflow:visible;}',
       '.xsdd-haxis--station{display:block;padding:0;overflow:auto;height:100%;}',
       '.xsdd-station{position:absolute;width:268px;border:none;background:transparent;padding:0;cursor:grab;font:inherit;color:inherit;text-align:left;display:flex;flex-direction:column;}',
+      '.xsdd-station .xsdd-haxis-card{height:152px;overflow:hidden;}',
       '.xsdd-station:active{cursor:grabbing;}',
       '.xsdd-haxis--center .xsdd-haxis-line{top:260px;}',
       '.xsdd-haxis-item--center{padding-top:260px;height:100%;}',
@@ -2878,6 +2879,7 @@ window.__ModuleLoader__.load({
 
       const CARD_W = 268;
       const GAP = 26;
+      const STATION_H = 152;
       const axisY = Math.max(200, Math.round(box.h / 2));
       const totalW = groups.length * CARD_W + Math.max(0, groups.length - 1) * GAP;
       const startX = Math.max(34, Math.round((box.w - totalW) / 2));
@@ -2959,10 +2961,9 @@ window.__ModuleLoader__.load({
           h('span', {
             key: 'stem',
             className: 'xsdd-haxis-stem',
-            style: {
-              top: `${Math.min(axisY, y) - y}px`,
-              height: `${Math.max(12, Math.abs(y - axisY))}px`,
-            },
+            style: y < axisY
+              ? { top: `${STATION_H}px`, height: `${Math.max(0, axisY - y - STATION_H)}px` }
+              : { top: `${axisY - y}px`, height: `${Math.max(0, y - axisY)}px` },
           }),
           h('span', { key: 'card', className: 'xsdd-haxis-card' }, cardBody(group)),
         ])),
