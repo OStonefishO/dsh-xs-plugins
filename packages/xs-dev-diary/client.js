@@ -532,7 +532,7 @@ window.__ModuleLoader__.load({
       '.xsdd-haxis-item:hover .xsdd-haxis-dot{transform:scale(1.3);}',
       '.xsdd-haxis-stem{position:absolute;left:50%;top:-28px;width:2px;height:28px;margin-left:-1px;background:color-mix(in srgb,var(--tone) 55%,transparent);}',
       '.xsdd-haxis-card{display:flex;flex-direction:column;gap:7px;padding:13px 15px;border-radius:18px;border:2.5px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1);box-shadow:4px 4px 0 var(--xsdd-ink);transition:transform .16s cubic-bezier(.34,1.56,.64,1),box-shadow .16s ease,border-color .16s ease;}',
-      '.xsdd-haxis-item:hover .xsdd-haxis-card{transform:translate(-2px,-2px);box-shadow:6px 6px 0 var(--xsdd-ink);}',
+      '.xsdd-haxis-item:hover .xsdd-haxis-card{border-color:#FFD400;box-shadow:6px 6px 0 var(--xsdd-ink);}',
       '.xsdd-haxis-item[data-active="true"] .xsdd-haxis-card{border-color:#FFD400;}',
       '.xsdd-haxis-time{font-size:10px;font-weight:700;color:var(--dsw-alias-label-secondary);}',
       '.xsdd-haxis-title{font-size:12.5px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}',
@@ -550,8 +550,8 @@ window.__ModuleLoader__.load({
       '.xsdd-haxis-card--float{position:relative;}',
       '.xsdd-haxis-item[data-hover="true"] .xsdd-haxis-card{border-color:#FFD400;box-shadow:0 0 0 3px rgba(255,212,0,.3),6px 6px 0 var(--xsdd-ink);}',
       '.xsdd-haxis-item[data-dragging="true"]{opacity:.9;}',
-      '.xsdd-haxis-tail{position:absolute;left:50%;bottom:-13px;margin-left:-12px;width:24px;height:24px;border-radius:50%;border:2px solid var(--xsdd-ink);background:var(--tone);color:#101014;font:inherit;font-size:15px;font-weight:800;line-height:1;cursor:crosshair;padding:0;opacity:.5;transition:opacity .14s ease,transform .14s cubic-bezier(.34,1.56,.64,1);}',
-      '.xsdd-haxis-card:hover .xsdd-haxis-tail{opacity:1;transform:scale(1.12);}',
+      '.xsdd-haxis-tail{position:absolute;left:50%;bottom:-13px;margin-left:-12px;width:24px;height:24px;border-radius:50%;border:2px solid var(--xsdd-ink);background:var(--tone);color:#101014;font:inherit;font-size:15px;font-weight:800;line-height:1;cursor:crosshair;padding:0;opacity:0;pointer-events:none;transition:opacity .14s ease;}',
+      '.xsdd-haxis-card:hover .xsdd-haxis-tail{opacity:1;pointer-events:auto;}',
       '.xsdd-zoombox{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);z-index:6;display:flex;flex-direction:row;gap:6px;align-items:center;padding:4px 6px;border-radius:999px;border:1.5px solid var(--xsdd-ink);background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 88%,transparent);backdrop-filter:blur(6px);box-shadow:3px 3px 0 var(--xsdd-ink);}',
       '.xsdd-zoombox button{height:26px;min-width:30px;border-radius:999px;border:none;background:transparent;color:inherit;font:inherit;font-size:12px;font-weight:800;cursor:pointer;padding:0 8px;}',
       '.xsdd-zoombox button:hover{color:#FFD400;}',
@@ -3257,6 +3257,7 @@ window.__ModuleLoader__.load({
             style: { '--tone': kindColor(node.kind) },
             onPointerDown: (event) => {
               if (event.button !== 0) return;
+              if (event.target.closest('.xsdd-haxis-tail')) return;
               setDraggingId(node.id);
               dragRef.current = { id: node.id, startY: event.clientY, base: offset, moved: false };
             },
