@@ -114,6 +114,9 @@ window.__ModuleLoader__.load({
       'menu.enter': '进入这一组',
       'menu.autoLink': '自动关系',
       'menu.solidify': '固化成手动连线',
+      'zoom.in': '放大',
+      'zoom.out': '缩小',
+      'zoom.reset': '恢复 100%',
       'kind.feature': '核心功能',
       'kind.design': '设计思路',
       'kind.flow': '后续流程',
@@ -231,6 +234,9 @@ window.__ModuleLoader__.load({
       'menu.enter': 'Enter this group',
       'menu.autoLink': 'Derived relation',
       'menu.solidify': 'Turn into a manual link',
+      'zoom.in': 'Zoom in',
+      'zoom.out': 'Zoom out',
+      'zoom.reset': 'Reset to 100%',
       'kind.feature': 'Feature',
       'kind.design': 'Design',
       'kind.flow': 'Flow',
@@ -466,6 +472,8 @@ window.__ModuleLoader__.load({
       '.xsdd-ballmodes button{border:none;background:transparent;color:inherit;font:inherit;font-size:11px;font-weight:700;padding:4px 11px;border-radius:999px;cursor:pointer;opacity:.62;transition:opacity .14s ease,background .14s ease;}',
       '.xsdd-ballmodes button:hover{opacity:1;}',
       '.xsdd-ballmodes button[data-on="true"]{background:#101014;color:#FFD400;opacity:1;}',
+      '.xsdd-ballzoom{border:none;background:transparent;color:inherit;font:inherit;font-size:10.5px;font-weight:800;padding:4px 9px;border-radius:999px;cursor:pointer;opacity:.5;font-variant-numeric:tabular-nums;transition:opacity .14s ease,color .14s ease;}',
+      '.xsdd-ballzoom:hover{opacity:1;color:#FFD400;}',
       '.xsdd-ball-hint{position:absolute;left:16px;bottom:14px;z-index:4;font-size:10.5px;color:var(--dsw-alias-label-secondary);pointer-events:none;}',
       '.xsdd-ball{cursor:grab;}',
       '.xsdd-ball:active{cursor:grabbing;}',
@@ -499,8 +507,37 @@ window.__ModuleLoader__.load({
       '.xsdd-axis--tree .xsdd-axis-card{border-radius:16px;}',
       '.xsdd-tree .xsdd-axis,.xsdd-line .xsdd-axis{flex:none;overflow:visible;min-height:0;}',
       '.xsdd-group-more{display:block;font-size:10.5px;font-weight:700;opacity:.55;margin-top:2px;}',
+      '.xsdd-forest{position:relative;z-index:1;flex:1;min-height:0;overflow:auto;padding:8px 18px 44px;user-select:none;}',
+      '.xsdd-plant{position:absolute;width:250px;border:none;background:transparent;padding:0;cursor:grab;font:inherit;color:inherit;display:flex;flex-direction:column;align-items:center;transition:filter .18s ease;}',
+      '.xsdd-plant:hover{filter:brightness(1.06) drop-shadow(0 6px 16px rgba(0,0,0,.32));}',
+      '.xsdd-plant[data-dragging="true"]{cursor:grabbing;filter:drop-shadow(0 12px 26px rgba(0,0,0,.55));z-index:3;}',
+      '.xsdd-plant-label{font-size:12px;font-weight:800;margin-top:-12px;max-width:224px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}',
       '.xsdd-group-item{display:block;font-size:11px;opacity:.72;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}',
       '.xsdd-daygroup::before{content:none;}',
+      '.xsdd-haxis{position:relative;flex:1;min-height:0;box-sizing:border-box;display:flex;gap:22px;padding:76px 34px 44px;overflow-x:auto;overflow-y:hidden;background-image:linear-gradient(to right,color-mix(in srgb,currentColor 7%,transparent) 1px,transparent 1px),linear-gradient(to bottom,color-mix(in srgb,currentColor 7%,transparent) 1px,transparent 1px);background-size:88px 88px;}',
+      '.xsdd-haxis-line{position:absolute;left:34px;right:34px;top:48px;height:3px;border-radius:3px;background:linear-gradient(90deg,#FFD400,#FF4D6D,#00D1FF,#7C4DFF,#00E38C);opacity:.85;}',
+      '.xsdd-haxis-item{position:relative;flex:none;width:268px;border:none;background:transparent;padding:0;cursor:pointer;text-align:left;font:inherit;color:inherit;display:flex;flex-direction:column;}',
+      '.xsdd-haxis-dot{position:absolute;left:50%;top:-37px;width:18px;height:18px;margin-left:-9px;border-radius:50%;background:var(--tone);border:2.5px solid var(--xsdd-ink);box-shadow:0 0 0 5px color-mix(in srgb,var(--tone) 20%,transparent);z-index:2;transition:transform .16s cubic-bezier(.34,1.56,.64,1);}',
+      '.xsdd-haxis-item:hover .xsdd-haxis-dot{transform:scale(1.3);}',
+      '.xsdd-haxis-stem{position:absolute;left:50%;top:-28px;width:2px;height:28px;margin-left:-1px;background:color-mix(in srgb,var(--tone) 55%,transparent);}',
+      '.xsdd-haxis-card{display:flex;flex-direction:column;gap:7px;padding:13px 15px;border-radius:18px;border:2.5px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1);box-shadow:4px 4px 0 var(--xsdd-ink);transition:transform .16s cubic-bezier(.34,1.56,.64,1),box-shadow .16s ease,border-color .16s ease;}',
+      '.xsdd-haxis-item:hover .xsdd-haxis-card{transform:translate(-2px,-2px);box-shadow:6px 6px 0 var(--xsdd-ink);}',
+      '.xsdd-haxis-item[data-active="true"] .xsdd-haxis-card{border-color:#FFD400;}',
+      '.xsdd-haxis-time{font-size:10px;font-weight:700;color:var(--dsw-alias-label-secondary);}',
+      '.xsdd-haxis-title{font-size:12.5px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}',
+      '.xsdd-haxis-body{font-size:11px;line-height:1.5;color:var(--dsw-alias-label-secondary);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;}',
+      '.xsdd-haxis--center{height:560px;min-height:560px;padding:0 34px;overflow-y:hidden;align-items:flex-start;}',
+      '.xsdd-haxis--center .xsdd-haxis-line{top:260px;}',
+      '.xsdd-haxis-item--center{padding-top:260px;height:100%;}',
+      '.xsdd-haxis-item--center .xsdd-haxis-dot{top:251px;}',
+      '.xsdd-haxis-item--center .xsdd-haxis-stem{top:260px;height:30px;}',
+      '.xsdd-haxis-card--float{position:relative;}',
+      '.xsdd-haxis-item[data-hover="true"] .xsdd-haxis-card{border-color:#FFD400;box-shadow:0 0 0 3px rgba(255,212,0,.3),6px 6px 0 var(--xsdd-ink);}',
+      '.xsdd-haxis-tail{position:absolute;right:-11px;bottom:-11px;width:22px;height:22px;border-radius:50%;border:2px solid var(--xsdd-ink);background:var(--tone);color:#101014;font:inherit;font-size:13px;font-weight:800;line-height:1;cursor:crosshair;padding:0;opacity:0;transition:opacity .14s ease;}',
+      '.xsdd-haxis-card:hover .xsdd-haxis-tail{opacity:1;}',
+      '.xsdd-zoombox{position:absolute;right:16px;bottom:14px;z-index:6;display:flex;flex-direction:column;gap:6px;}',
+      '.xsdd-zoombox button{width:38px;height:30px;border-radius:12px;border:1.5px solid var(--xsdd-ink);background:var(--dsw-alias-bg-layer-1);color:inherit;font:inherit;font-size:12px;font-weight:800;cursor:pointer;box-shadow:2px 2px 0 var(--xsdd-ink);}',
+      '.xsdd-zoombox button:hover{border-color:#FFD400;color:#FFD400;}',
       '.xsdd-line::before{content:"";position:absolute;left:28px;top:22px;bottom:26px;width:2px;border-radius:2px;background:linear-gradient(180deg,#FFD400,#FF4D6D,#00D1FF,#7C4DFF,#00E38C);opacity:.38;}',
       '.xsdd-error{font-size:12px;color:#FF4D6D;padding:10px 14px;}',
     ].join('\n');
@@ -1597,10 +1634,18 @@ window.__ModuleLoader__.load({
       });
       const dragRef = useRef(null);
       const ballsRef = useRef(new Map());
+      const positionsRef = useRef(positions);
+      positionsRef.current = positions;
       const [dropTarget, setDropTarget] = useState(null);
       const [minusTarget, setMinusTarget] = useState(null);
       const [ballMenu, setBallMenu] = useState(null);
       const [ballRename, setBallRename] = useState(null);
+      const [zoom, setZoom] = useState(() => {
+        const saved = Number(readJson('xs-dev-diary:ballzoom', 1));
+        return Number.isFinite(saved) && saved >= 0.45 && saved <= 2 ? saved : 1;
+      });
+      const zoomRef = useRef(zoom);
+      zoomRef.current = zoom;
       const [ballLinks, setBallLinks] = useState(() => {
         const saved = readJson('xs-dev-diary:balllinks', null);
         return Array.isArray(saved) ? saved : [];
@@ -1619,16 +1664,28 @@ window.__ModuleLoader__.load({
         if (!host) return undefined;
         const update = () => setBox({ w: host.clientWidth || 960, h: host.clientHeight || 640 });
         update();
+        const onWheel = (event) => {
+          event.preventDefault();
+          const step = event.deltaY < 0 ? 0.08 : -0.08;
+          setZoom((value) => Math.max(0.45, Math.min(2, Math.round((value + step) * 100) / 100)));
+        };
+        host.addEventListener('wheel', onWheel, { passive: false });
+        let observer = null;
         if (typeof ResizeObserver === 'function') {
-          const observer = new ResizeObserver(update);
+          observer = new ResizeObserver(update);
           observer.observe(host);
-          return () => observer.disconnect();
+        } else {
+          window.addEventListener('resize', update);
         }
-        window.addEventListener('resize', update);
-        return () => window.removeEventListener('resize', update);
+        return () => {
+          host.removeEventListener('wheel', onWheel);
+          if (observer) observer.disconnect();
+          else window.removeEventListener('resize', update);
+        };
       }, []);
 
       useEffect(() => { writeJson('xs-dev-diary:ballmode', mode); }, [mode]);
+      useEffect(() => { writeJson('xs-dev-diary:ballzoom', zoom); }, [zoom]);
       useEffect(() => { writeJson('xs-dev-diary:ballnest', nestOf); }, [nestOf]);
       useEffect(() => { writeJson('xs-dev-diary:balloffsets', offsets); }, [offsets]);
 
@@ -1755,8 +1812,9 @@ window.__ModuleLoader__.load({
           const host = hostRef.current;
           if (!host) return;
           const box = host.getBoundingClientRect();
-          const x = event.clientX - box.left;
-          const y = event.clientY - box.top;
+          const z = zoomRef.current || 1;
+          const x = (event.clientX - box.left) / z;
+          const y = (event.clientY - box.top) / z;
           drag.x = x;
           drag.y = y;
           setLinkDrag({ from: drag.from, x, y });
@@ -1790,9 +1848,10 @@ window.__ModuleLoader__.load({
         const onMove = (event) => {
           const drag = dragRef.current;
           if (!drag) return;
-          const dx = event.clientX - drag.startX;
-          const dy = event.clientY - drag.startY;
-          if (!drag.moved && Math.abs(dx) + Math.abs(dy) < 5) return;
+          const z = zoomRef.current || 1;
+          const dx = (event.clientX - drag.startX) / z;
+          const dy = (event.clientY - drag.startY) / z;
+          if (!drag.moved && Math.abs(dx) * z + Math.abs(dy) * z < 5) return;
           drag.moved = true;
           if (drag.parent) {
             const container = ballsRef.current.get(drag.parent);
@@ -1816,6 +1875,7 @@ window.__ModuleLoader__.load({
             onEnter(drag.kind);
             return;
           }
+          writeJson('xs-dev-diary:balls', positionsRef.current);
           if (drag.mode === 'nest') {
             const ball = ballsRef.current.get(drag.kind);
             if (!ball) return;
@@ -1943,7 +2003,11 @@ window.__ModuleLoader__.load({
       const ordered = balls.slice().sort((a, b) => (a.depth - b.depth) || (b.r - a.r));
       const total = groups.reduce((sum, group) => sum + group.count, 0);
 
-      return h('div', { className: 'xsdd-canvas', ref: hostRef }, [
+      return h('div', {
+        className: 'xsdd-canvas',
+        ref: hostRef,
+        style: { zoom },
+      }, [
         h('div', { key: 'modes', className: 'xsdd-ballmodes' }, [
           h('button', {
             key: 'goo',
@@ -1966,6 +2030,13 @@ window.__ModuleLoader__.load({
             title: t('ball.mode.nest.hint'),
             onClick: () => setMode('nest'),
           }, t('ball.mode.nest')),
+          h('button', {
+            key: 'zoom',
+            type: 'button',
+            className: 'xsdd-ballzoom',
+            title: t('zoom.reset'),
+            onClick: () => setZoom(1),
+          }, `${Math.round(zoom * 100)}%`),
         ]),
         h('svg', {
           key: 'svg',
@@ -2359,6 +2430,231 @@ window.__ModuleLoader__.load({
       return h(NodeGraph, props);
     }
 
+    function ForestTree(props) {
+      const { group, t, onEnter } = props;
+      const width = 280;
+      const height = 380;
+      const trunkX = width / 2;
+      const trunkTop = 208;
+      const leafW = 88;
+      const leafH = 26;
+      const shown = group.nodes.slice(0, 5);
+      const extra = group.count - shown.length;
+
+      const leaves = shown.map((node, index) => {
+        const ratio = shown.length === 1 ? 0.5 : index / (shown.length - 1);
+        const angle = -Math.PI * 0.86 + ratio * Math.PI * 0.72;
+        const radius = 118;
+        return {
+          node,
+          x: trunkX + Math.cos(angle) * radius,
+          y: trunkTop + Math.sin(angle) * radius * 0.82,
+        };
+      });
+
+      const branches = leaves.map((leaf, index) => h('path', {
+        key: `b-${index}`,
+        d: `M ${trunkX} ${trunkTop} Q ${trunkX + (leaf.x - trunkX) * 0.25} ${trunkTop - 46} ${leaf.x} ${leaf.y}`,
+        fill: 'none',
+        stroke: '#4a3626',
+        strokeWidth: 5 - index * 0.3,
+        strokeLinecap: 'round',
+        opacity: 0.95,
+      }));
+
+      return h('svg', {
+        viewBox: `0 0 ${width} ${height}`,
+        width: '100%',
+        style: { display: 'block', overflow: 'visible' },
+        'aria-hidden': 'true',
+      }, [
+        h('ellipse', {
+          key: 'ground',
+          cx: trunkX,
+          cy: height - 26,
+          rx: 86,
+          ry: 12,
+          fill: group.color,
+          opacity: 0.16,
+        }),
+        ...branches,
+        h('path', {
+          key: 'trunk',
+          d: `M ${trunkX} ${height - 46} C ${trunkX - 6} ${height - 90} ${trunkX + 6} ${trunkTop + 30} ${trunkX} ${trunkTop}`,
+          fill: 'none',
+          stroke: '#4a3626',
+          strokeWidth: 16,
+          strokeLinecap: 'round',
+        }),
+        h('path', {
+          key: 'trunk-shine',
+          d: `M ${trunkX - 4} ${height - 60} C ${trunkX - 9} ${height - 100} ${trunkX + 1} ${trunkTop + 40} ${trunkX - 3} ${trunkTop + 8}`,
+          fill: 'none',
+          stroke: 'rgba(255,255,255,.18)',
+          strokeWidth: 4,
+          strokeLinecap: 'round',
+        }),
+        h('rect', {
+          key: 'stump',
+          x: trunkX - 34,
+          y: height - 74,
+          width: 68,
+          height: 54,
+          rx: 16,
+          fill: group.color,
+          stroke: 'var(--xsdd-ink)',
+          strokeWidth: 2.6,
+        }),
+        h('text', {
+          key: 'stump-label',
+          x: trunkX,
+          y: height - 44,
+          textAnchor: 'middle',
+          style: { fontSize: '15px', fontWeight: 800, fill: '#101014', pointerEvents: 'none' },
+        }, String(group.count)),
+        leaves.map((leaf, index) => h('g', {
+          key: `leaf-${index}`,
+          transform: `translate(${leaf.x}, ${leaf.y})`,
+          style: { cursor: 'pointer' },
+        }, [
+          h('rect', {
+            key: 'bg',
+            x: -leafW / 2,
+            y: -leafH / 2,
+            width: leafW,
+            height: leafH,
+            rx: 13,
+            fill: group.color,
+            opacity: 0.94,
+            stroke: 'var(--xsdd-ink)',
+            strokeWidth: 1.8,
+          }),
+          h('text', {
+            key: 'txt',
+            y: 3.5,
+            textAnchor: 'middle',
+            style: { fontSize: '9.5px', fontWeight: 700, fill: '#101014', pointerEvents: 'none' },
+          }, String(leaf.node.title).length > 7 ? `${String(leaf.node.title).slice(0, 6)}…` : String(leaf.node.title)),
+        ])),
+        extra > 0 ? h('g', {
+          key: 'extra',
+          transform: `translate(${trunkX}, ${trunkTop - 74})`,
+        }, [
+          h('circle', {
+            key: 'c',
+            r: 15,
+            fill: 'var(--dsw-alias-bg-layer-1)',
+            stroke: group.color,
+            strokeWidth: 2,
+          }),
+          h('text', {
+            key: 't',
+            y: 4,
+            textAnchor: 'middle',
+            style: { fontSize: '9.5px', fontWeight: 800, fill: 'var(--dsw-alias-label-primary)' },
+          }, `+${extra}`),
+        ]) : null,
+      ]);
+    }
+
+    function ForestView(props) {
+      const { groups, t, onEnter } = props;
+      const hostRef = useRef(null);
+      const [box, setBox] = useState({ w: 1000, h: 700 });
+      const [positions, setPositions] = useState(() => {
+        const saved = readJson('xs-dev-diary:forest', null);
+        return saved && typeof saved === 'object' ? saved : {};
+      });
+      const dragRef = useRef(null);
+      const positionsRef = useRef(positions);
+      positionsRef.current = positions;
+
+      useEffect(() => {
+        const host = hostRef.current;
+        if (!host) return undefined;
+        const update = () => setBox({ w: host.clientWidth || 1000, h: host.clientHeight || 700 });
+        update();
+        if (typeof ResizeObserver === 'function') {
+          const observer = new ResizeObserver(update);
+          observer.observe(host);
+          return () => observer.disconnect();
+        }
+        window.addEventListener('resize', update);
+        return () => window.removeEventListener('resize', update);
+      }, []);
+
+      useEffect(() => {
+        const onMove = (event) => {
+          const drag = dragRef.current;
+          if (!drag) return;
+          const dx = event.clientX - drag.startX;
+          const dy = event.clientY - drag.startY;
+          if (!drag.moved && Math.abs(dx) + Math.abs(dy) < 5) return;
+          drag.moved = true;
+          setPositions((prev) => ({
+            ...prev,
+            [drag.kind]: { x: Math.max(0, drag.base.x + dx), y: Math.max(0, drag.base.y + dy) },
+          }));
+        };
+        const onUp = () => {
+          const drag = dragRef.current;
+          dragRef.current = null;
+          if (!drag) return;
+          if (drag.moved) {
+            writeJson('xs-dev-diary:forest', positionsRef.current);
+          } else {
+            onEnter(drag.kind);
+          }
+        };
+        window.addEventListener('pointermove', onMove);
+        window.addEventListener('pointerup', onUp);
+        return () => {
+          window.removeEventListener('pointermove', onMove);
+          window.removeEventListener('pointerup', onUp);
+        };
+      }, [onEnter]);
+
+      const items = useMemo(() => {
+        const cellW = 252;
+        const cellH = 404;
+        const perRow = Math.max(1, Math.floor((box.w - 24) / cellW));
+        return groups.map((group, index) => {
+          const col = index % perRow;
+          const row = Math.floor(index / perRow);
+          const home = positions[group.kind] ?? { x: col * cellW + 12, y: row * cellH + 8 };
+          return { group, x: home.x, y: home.y };
+        });
+      }, [groups, box, positions]);
+
+      const contentHeight = items.reduce((max, item) => Math.max(max, item.y), 0) + 440;
+
+      return h('div', {
+        className: 'xsdd-forest',
+        ref: hostRef,
+        style: { height: `${Math.max(contentHeight, box.h)}px` },
+      }, items.map(({ group, x, y }) => h('button', {
+        key: group.kind,
+        type: 'button',
+        className: 'xsdd-plant',
+        style: { left: `${x}px`, top: `${y}px` },
+        'data-dragging': dragRef.current && dragRef.current.kind === group.kind && dragRef.current.moved ? 'true' : 'false',
+        onPointerDown: (event) => {
+          event.stopPropagation();
+          if (event.button !== 0) return;
+          dragRef.current = {
+            kind: group.kind,
+            startX: event.clientX,
+            startY: event.clientY,
+            base: { x, y },
+            moved: false,
+          };
+        },
+      }, [
+        h(ForestTree, { key: 'tree', group, t }),
+        h('span', { key: 'label', className: 'xsdd-plant-label' }, group.label),
+      ])));
+    }
+
     function TreeView(props) {
       const { nodes, edges, selectedId, onSelect, t, scope, groups, onEnter } = props;
       const [collapsed, setCollapsed] = useState(() => new Set());
@@ -2426,7 +2722,7 @@ window.__ModuleLoader__.load({
       };
 
       if (scope === null && groups.length > 1) {
-        return h('div', { className: 'xsdd-tree' }, h(GroupGrid, { groups, t, onEnter, variant: 'tree' }));
+        return h(ForestView, { groups, t, onEnter });
       }
       return h('div', { className: 'xsdd-tree' }, roots.map((node) => renderNode(node, 0)));
     }
@@ -2458,60 +2754,155 @@ window.__ModuleLoader__.load({
         }, body(group))));
       }
 
-      return h('div', { className: `xsdd-axis xsdd-axis--${mode}` }, [
-        h('div', { key: 'rail', className: 'xsdd-axis-rail' }),
-        ...groups.map((group, index) => h('button', {
+      return h('div', { className: 'xsdd-haxis' }, [
+        h('div', { key: 'line', className: 'xsdd-haxis-line' }),
+        ...groups.map((group) => h('button', {
           key: group.kind,
           type: 'button',
-          className: 'xsdd-axis-row',
-          style: { '--tone': group.color, borderColor: group.color },
+          className: 'xsdd-haxis-item',
+          style: { '--tone': group.color },
           onClick: () => onEnter(group.kind),
         }, [
-          h('span', { key: 'dot', className: 'xsdd-axis-dot' }),
-          h('span', { key: 'stem', className: 'xsdd-axis-stem' }, mode === 'tree'
-            ? h('span', { key: 'index', className: 'xsdd-axis-index' }, String(index + 1).padStart(2, '0'))
-            : h('span', { key: 'time', className: 'xsdd-axis-time' }, String(group.count).padStart(2, '0'))),
-          h('span', { key: 'card', className: 'xsdd-axis-card' }, body(group)),
+          h('span', { key: 'dot', className: 'xsdd-haxis-dot' }),
+          h('span', { key: 'stem', className: 'xsdd-haxis-stem' }),
+          h('span', { key: 'card', className: 'xsdd-haxis-card' }, body(group)),
         ])),
       ]);
     }
 
     function TimelineView(props) {
-      const { nodes, selectedId, onSelect, t, scope, kindGroups, onEnter } = props;
-      const groups = useMemo(() => {
-        const map = new Map();
-        for (const node of nodes.slice().sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))) {
-          const key = dayKey(node.createdAt);
-          const list = map.get(key) ?? [];
-          list.push(node);
-          map.set(key, list);
-        }
-        return Array.from(map.entries());
-      }, [nodes]);
+      const { nodes, selectedId, onSelect, onLink, t, scope, kindGroups, onEnter } = props;
+      const [offsets, setOffsets] = useState(() => {
+        const saved = readJson('xs-dev-diary:axis-offsets', null);
+        return saved && typeof saved === 'object' ? saved : {};
+      });
+      const [linkFrom, setLinkFrom] = useState(null);
+      const [linkHover, setLinkHover] = useState(null);
+      const [pick, setPick] = useState(null);
+      const dragRef = useRef(null);
+      const linkRef = useRef(null);
+      const offsetsRef = useRef(offsets);
+      offsetsRef.current = offsets;
+
+      useEffect(() => { writeJson('xs-dev-diary:axis-offsets', offsets); }, [offsets]);
+
+      useEffect(() => {
+        const findTarget = (event) => {
+          const element = document.elementFromPoint(event.clientX, event.clientY);
+          if (!element) return null;
+          const card = element.closest('[data-node-id]');
+          return card ? card.getAttribute('data-node-id') : null;
+        };
+
+        const onMove = (event) => {
+          const link = linkRef.current;
+          if (link) {
+            const target = findTarget(event);
+            link.x = event.clientX;
+            link.y = event.clientY;
+            setLinkFrom({ from: link.from, x: event.clientX, y: event.clientY });
+            setLinkHover(target && target !== link.from ? target : null);
+            return;
+          }
+          const drag = dragRef.current;
+          if (!drag) return;
+          const dy = event.clientY - drag.startY;
+          if (!drag.moved && Math.abs(dy) < 5) return;
+          drag.moved = true;
+          const next = Math.max(-190, Math.min(230, drag.base + dy));
+          setOffsets((prev) => ({ ...prev, [drag.id]: next }));
+        };
+
+        const onUp = (event) => {
+          const link = linkRef.current;
+          if (link) {
+            linkRef.current = null;
+            const target = findTarget(event);
+            setLinkFrom(null);
+            setLinkHover(null);
+            if (target && target !== link.from) {
+              setPick({ from: link.from, to: target, x: event.clientX, y: event.clientY });
+            }
+            return;
+          }
+          const drag = dragRef.current;
+          dragRef.current = null;
+          if (!drag) return;
+          if (!drag.moved) onSelect(drag.id);
+        };
+
+        window.addEventListener('pointermove', onMove);
+        window.addEventListener('pointerup', onUp);
+        return () => {
+          window.removeEventListener('pointermove', onMove);
+          window.removeEventListener('pointerup', onUp);
+        };
+      }, [onSelect]);
 
       if (scope === null && kindGroups.length > 1) {
-        return h('div', { className: 'xsdd-line' }, h(GroupGrid, { groups: kindGroups, t, onEnter, variant: 'axis' }));
+        return h(GroupGrid, { groups: kindGroups, t, onEnter, variant: 'axis' });
       }
-      return h('div', { className: 'xsdd-line' }, groups.map(([day, list]) => h('div', { key: day, className: 'xsdd-daygroup' }, [
-        h('div', { key: 'day', className: 'xsdd-day' }, `${day} · ${list.length}`),
-        list.map((node) => h('div', {
-          key: node.id,
-          className: 'xsdd-tree-card',
-          'data-active': node.id === selectedId ? 'true' : 'false',
-          onClick: () => onSelect(node.id),
-        }, [
-          h('div', { key: 'head', className: 'xsdd-tree-head' }, [
-            h('span', {
-              key: 'dot',
-              className: 'xsdd-chip',
-              style: { background: kindColor(node.kind), width: '10px', padding: 0, overflow: 'hidden' },
-            }),
-            h('span', { key: 'title', className: 'xsdd-tree-title' }, node.title),
-            h('span', { key: 'time', style: { fontSize: '10.5px', color: 'var(--dsw-alias-label-secondary)' } }, relativeTime(node.createdAt, t)),
-          ]),
-          node.body ? h('div', { key: 'body', className: 'xsdd-tree-body' }, node.body) : null,
-        ])),
-      ])));
+
+      const ordered = nodes.slice().sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
+      const byId = new Map(ordered.map((node) => [node.id, node]));
+
+      return h('div', { className: 'xsdd-haxis xsdd-haxis--center' }, [
+        h('div', { key: 'line', className: 'xsdd-haxis-line' }),
+        ...ordered.map((node) => {
+          const offset = Number(offsets[node.id]) || 0;
+          return h('div', {
+            key: node.id,
+            className: 'xsdd-haxis-item xsdd-haxis-item--center',
+            'data-node-id': node.id,
+            'data-active': node.id === selectedId ? 'true' : 'false',
+            'data-hover': linkHover === node.id ? 'true' : 'false',
+            style: { '--tone': kindColor(node.kind) },
+            onPointerDown: (event) => {
+              if (event.button !== 0) return;
+              dragRef.current = { id: node.id, startY: event.clientY, base: offset, moved: false };
+            },
+          }, [
+            h('span', { key: 'dot', className: 'xsdd-haxis-dot' }),
+            h('span', { key: 'stem', className: 'xsdd-haxis-stem' }),
+            h('div', {
+              key: 'card',
+              className: 'xsdd-haxis-card xsdd-haxis-card--float',
+              style: { transform: `translateY(${offset}px)` },
+            }, [
+              h('span', { key: 'time', className: 'xsdd-haxis-time' }, relativeTime(node.createdAt, t)),
+              h('span', { key: 'title', className: 'xsdd-haxis-title' }, node.title),
+              node.body ? h('span', { key: 'body', className: 'xsdd-haxis-body' }, node.body) : null,
+              h('button', {
+                key: 'tail',
+                type: 'button',
+                className: 'xsdd-haxis-tail',
+                title: t('edge.branch'),
+                onPointerDown: (event) => {
+                  event.stopPropagation();
+                  if (event.button !== 0) return;
+                  event.preventDefault();
+                  linkRef.current = { from: node.id, x: event.clientX, y: event.clientY };
+                  setLinkFrom({ from: node.id, x: event.clientX, y: event.clientY });
+                },
+              }, '＋'),
+            ]),
+          ]);
+        }),
+        pick !== null ? h(RelationPicker, {
+          key: 'axis-pick',
+          fromTitle: (byId.get(pick.from) || {}).title || '',
+          toTitle: (byId.get(pick.to) || {}).title || '',
+          x: pick.x,
+          y: pick.y,
+          t,
+          onPick: (relation) => {
+            const current = pick;
+            setPick(null);
+            if (typeof onLink === 'function') onLink(current.from, current.to, relation);
+          },
+          onCancel: () => setPick(null),
+        }) : null,
+      ]);
     }
 
     function DetailPanel(props) {
@@ -2905,7 +3296,41 @@ window.__ModuleLoader__.load({
         const saved = readJson('xs-dev-diary:labels', null);
         return saved && typeof saved === 'object' ? saved : {};
       });
+      const [zoom, setZoom] = useState(() => {
+        const saved = Number(readJson('xs-dev-diary:zoom', 1));
+        return Number.isFinite(saved) && saved >= 0.5 && saved <= 1.6 ? saved : 1;
+      });
       const toastTimer = useRef(0);
+      const bodyRef = useRef(null);
+
+      useEffect(() => {
+        const host = bodyRef.current;
+        if (!host) return undefined;
+        const onWheel = (event) => {
+          if (view === 'net' || event.ctrlKey || event.metaKey) return;
+          if (event.shiftKey) {
+            const axis = host.querySelector('.xsdd-haxis');
+            const forest = host.querySelector('.xsdd-forest');
+            if (axis) {
+              event.preventDefault();
+              axis.scrollLeft += event.deltaY;
+              return;
+            }
+            if (forest) {
+              event.preventDefault();
+              forest.scrollTop += event.deltaY;
+              return;
+            }
+          }
+          event.preventDefault();
+          const step = event.deltaY < 0 ? 0.06 : -0.06;
+          setZoom((value) => Math.max(0.5, Math.min(1.6, Math.round((value + step) * 100) / 100)));
+        };
+        host.addEventListener('wheel', onWheel, { passive: false });
+        return () => host.removeEventListener('wheel', onWheel);
+      }, [view, nodes.length]);
+
+      useEffect(() => { writeJson('xs-dev-diary:zoom', zoom); }, [zoom]);
 
       useEffect(() => { writeJson('xs-dev-diary:labels', customLabels); }, [customLabels]);
 
@@ -3197,7 +3622,12 @@ window.__ModuleLoader__.load({
         groupBySwitch,
       ]);
 
-      const body = nodes.length === 0 ? empty : h('div', { key: 'body', className: 'xsdd-body' }, [
+      const body = nodes.length === 0 ? empty : h('div', {
+        key: 'body',
+        className: 'xsdd-body',
+        ref: bodyRef,
+        style: view === 'net' ? undefined : { zoom },
+      }, [
         view === 'net'
           ? h(DiaryBoundary, { key: 'net', label: '网状图' }, h(GraphView, {
             nodes: filtered,
@@ -3233,6 +3663,7 @@ window.__ModuleLoader__.load({
               nodes: filtered,
               selectedId,
               onSelect: setSelectedId,
+              onLink: createLink,
               scope,
               kindGroups,
               onEnter: enterScope,
@@ -3257,6 +3688,26 @@ window.__ModuleLoader__.load({
         crumbs,
         snapshot.error ? h('div', { key: 'err', className: 'xsdd-error' }, t('err.offline')) : null,
         body,
+        view === 'net' ? null : h('div', { key: 'zoombox', className: 'xsdd-zoombox' }, [
+          h('button', {
+            key: 'in',
+            type: 'button',
+            title: t('zoom.in'),
+            onClick: () => setZoom((value) => Math.min(1.6, Math.round((value + 0.1) * 10) / 10)),
+          }, '＋'),
+          h('button', {
+            key: 'reset',
+            type: 'button',
+            title: t('zoom.reset'),
+            onClick: () => setZoom(1),
+          }, `${Math.round(zoom * 100)}%`),
+          h('button', {
+            key: 'out',
+            type: 'button',
+            title: t('zoom.out'),
+            onClick: () => setZoom((value) => Math.max(0.5, Math.round((value - 0.1) * 10) / 10)),
+          }, '－'),
+        ]),
         h('div', { key: 'legend', className: 'xsdd-legend' }, KIND_ORDER.map((kind) => h('span', {
           key: kind,
           'data-off': muted.has(kind) ? 'true' : 'false',
