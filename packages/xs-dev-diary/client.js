@@ -351,6 +351,7 @@ window.__ModuleLoader__.load({
       '.xsdd-search{height:28px;border-radius:999px;border:1.5px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);color:inherit;font:inherit;font-size:12px;padding:0 12px;min-width:180px;outline:none;}',
       '.xsdd-search:focus{border-color:var(--dsw-alias-brand-primary);}',
       '.xsdd-body{position:relative;z-index:1;display:flex;flex:1;min-height:0;background:radial-gradient(circle at 6% 4%,rgba(255,212,0,.22),transparent 36%),radial-gradient(circle at 94% 2%,rgba(0,209,255,.22),transparent 38%),radial-gradient(circle at 86% 98%,rgba(255,77,109,.2),transparent 38%),radial-gradient(circle at 10% 96%,rgba(124,77,255,.22),transparent 40%),var(--dsw-alias-bg-base);}',
+      '.xsdd-zoomwrap{flex:1;min-height:0;min-width:0;display:flex;flex-direction:column;overflow:hidden;}',
       '.xsdd-body::before{content:"";position:absolute;left:0;right:0;top:0;height:5px;pointer-events:none;background:linear-gradient(90deg,#FFD400,#FF4D6D,#00D1FF,#7C4DFF,#00E38C);opacity:.95;}',
       '.xsdd-body::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:.62;background-image:linear-gradient(to right,color-mix(in srgb,currentColor 8%,transparent) 1px,transparent 1px),linear-gradient(to bottom,color-mix(in srgb,currentColor 8%,transparent) 1px,transparent 1px),radial-gradient(circle,color-mix(in srgb,currentColor 11%,transparent) 1px,transparent 1.4px);background-size:28px 28px,28px 28px,14px 14px;}',
       '.xsdd-body > *{position:relative;z-index:1;}',
@@ -2822,7 +2823,10 @@ window.__ModuleLoader__.load({
           drag.moved = true;
           setPositions((prev) => ({
             ...prev,
-            [drag.kind]: { x: Math.max(0, drag.base.x + dx), y: drag.base.y },
+            [drag.kind]: {
+              x: Math.max(0, drag.base.x + dx),
+              y: Math.max(0, drag.base.y + dy),
+            },
           }));
         };
         const onUp = () => {
@@ -2873,8 +2877,8 @@ window.__ModuleLoader__.load({
       const startX = Math.max(34, Math.round((box.w - totalW) / 2));
 
       const items = groups.map((group, index) => {
-        const home = positions[group.kind] ?? { x: startX + index * (CARD_W + GAP) };
-        return { group, x: home.x, y: axisY + 36 };
+        const home = positions[group.kind] ?? { x: startX + index * (CARD_W + GAP), y: axisY + 36 };
+        return { group, x: home.x, y: home.y };
       });
 
       const byKind = new Map(items.map((item) => [item.group.kind, item]));
@@ -2949,7 +2953,10 @@ window.__ModuleLoader__.load({
           h('span', {
             key: 'stem',
             className: 'xsdd-haxis-stem',
-            style: { top: `${axisY - y}px`, height: '36px' },
+            style: {
+              top: `${Math.min(axisY, y) - y}px`,
+              height: `${Math.max(12, Math.abs(y - axisY))}px`,
+            },
           }),
           h('span', { key: 'card', className: 'xsdd-haxis-card' }, cardBody(group)),
         ])),
@@ -3868,7 +3875,6 @@ window.__ModuleLoader__.load({
         key: 'body',
         className: 'xsdd-body',
         ref: bodyRef,
-        style: view === 'net' ? undefined : { zoom },
       }, [
         view === 'net'
           ? h(DiaryBoundary, { key: 'net', label: '网状图' }, h(GraphView, {
@@ -3888,30 +3894,32 @@ window.__ModuleLoader__.load({
             onEnter: enterScope,
             t,
           }))
-          : view === 'tree'
-            ? h(TreeView, {
-              key: 'tree',
-              nodes: filtered,
-              edges: visibleEdges,
-              selectedId,
-              onSelect: setSelectedId,
-              scope,
-              groups: kindGroups,
-              onEnter: enterScope,
-              t,
-            })
-            : h(TimelineView, {
-              key: 'line',
-              nodes: filtered,
-              edges: visibleEdges,
-              selectedId,
-              onSelect: setSelectedId,
-              onLink: createLink,
-              scope,
-              kindGroups,
-              onEnter: enterScope,
-              t,
-            }),
+          : h('div', { key: 'zoomwrap', className: 'xsdd-zoomwrap', style: { zoom } }, [
+            view === 'tree'
+              ? h(TreeView, {
+                key: 'tree',
+                nodes: filtered,
+                edges: visibleEdges,
+                selectedId,
+                onSelect: setSelectedId,
+                scope,
+                groups: kindGroups,
+                onEnter: enterScope,
+                t,
+              })
+              : h(TimelineView, {
+                key: 'line',
+                nodes: filtered,
+                edges: visibleEdges,
+                selectedId,
+                onSelect: setSelectedId,
+                onLink: createLink,
+                scope,
+                kindGroups,
+                onEnter: enterScope,
+                t,
+              }),
+          ]),
         h(DetailPanel, {
           key: 'detail',
           node: selectedNode,
@@ -3931,26 +3939,6 @@ window.__ModuleLoader__.load({
         crumbs,
         snapshot.error ? h('div', { key: 'err', className: 'xsdd-error' }, t('err.offline')) : null,
         body,
-        view === 'net' ? null : h('div', { key: 'zoombox', className: 'xsdd-zoombox' }, [
-          h('button', {
-            key: 'out',
-            type: 'button',
-            title: t('zoom.out'),
-            onClick: () => setZoom((value) => Math.max(0.5, Math.round((value - 0.1) * 10) / 10)),
-          }, '－'),
-          h('button', {
-            key: 'reset',
-            type: 'button',
-            title: t('zoom.reset'),
-            onClick: () => setZoom(1),
-          }, `${Math.round(zoom * 100)}%`),
-          h('button', {
-            key: 'in',
-            type: 'button',
-            title: t('zoom.in'),
-            onClick: () => setZoom((value) => Math.min(1.6, Math.round((value + 0.1) * 10) / 10)),
-          }, '＋'),
-        ]),
         h('div', { key: 'legend', className: 'xsdd-legend' }, KIND_ORDER.map((kind) => h('span', {
           key: kind,
           'data-off': muted.has(kind) ? 'true' : 'false',
