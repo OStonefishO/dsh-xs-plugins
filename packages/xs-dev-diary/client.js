@@ -2475,18 +2475,22 @@ window.__ModuleLoader__.load({
 
     function ForestTree(props) {
       const { group, t, onEnter } = props;
-      const width = 280;
-      const height = 380;
-      const trunkX = width / 2;
+      const count = Math.max(1, group.count);
+      const scale = 0.86 + Math.min(0.22, Math.log2(count) * 0.055);
+      const W = 280;
+      const H = 380;
+      const trunkX = W / 2;
       const trunkTop = 208;
       const leafW = 88;
       const leafH = 26;
-      const shown = group.nodes.slice(0, 5);
+      const maxLeaves = 8;
+      const shown = group.nodes.slice(0, Math.min(maxLeaves, count));
       const extra = group.count - shown.length;
 
       const leaves = shown.map((node, index) => {
         const ratio = shown.length === 1 ? 0.5 : index / (shown.length - 1);
-        const angle = -Math.PI * 0.86 + ratio * Math.PI * 0.72;
+        const spread = 0.62 + Math.min(0.16, shown.length * 0.02);
+        const angle = -Math.PI * (0.5 + spread / 2) + ratio * Math.PI * spread;
         const radius = 118;
         return {
           node,
@@ -2506,15 +2510,16 @@ window.__ModuleLoader__.load({
       }));
 
       return h('svg', {
-        viewBox: `0 0 ${width} ${height}`,
-        width: '100%',
-        style: { display: 'block', overflow: 'visible' },
+        viewBox: `0 0 ${W} ${H}`,
+        width: `${Math.round(280 * scale)}`,
+        height: `${Math.round(380 * scale)}`,
+        style: { display: 'block', overflow: 'visible', maxWidth: '100%' },
         'aria-hidden': 'true',
       }, [
         h('ellipse', {
           key: 'ground',
           cx: trunkX,
-          cy: height - 26,
+          cy: H - 26,
           rx: 86,
           ry: 12,
           fill: group.color,
@@ -2523,7 +2528,7 @@ window.__ModuleLoader__.load({
         ...branches,
         h('path', {
           key: 'trunk',
-          d: `M ${trunkX} ${height - 46} C ${trunkX - 6} ${height - 90} ${trunkX + 6} ${trunkTop + 30} ${trunkX} ${trunkTop}`,
+          d: `M ${trunkX} ${H - 46} C ${trunkX - 6} ${H - 90} ${trunkX + 6} ${trunkTop + 30} ${trunkX} ${trunkTop}`,
           fill: 'none',
           stroke: '#4a3626',
           strokeWidth: 16,
@@ -2531,7 +2536,7 @@ window.__ModuleLoader__.load({
         }),
         h('path', {
           key: 'trunk-shine',
-          d: `M ${trunkX - 4} ${height - 60} C ${trunkX - 9} ${height - 100} ${trunkX + 1} ${trunkTop + 40} ${trunkX - 3} ${trunkTop + 8}`,
+          d: `M ${trunkX - 4} ${H - 60} C ${trunkX - 9} ${H - 100} ${trunkX + 1} ${trunkTop + 40} ${trunkX - 3} ${trunkTop + 8}`,
           fill: 'none',
           stroke: 'rgba(255,255,255,.18)',
           strokeWidth: 4,
@@ -2540,7 +2545,7 @@ window.__ModuleLoader__.load({
         h('rect', {
           key: 'stump',
           x: trunkX - 34,
-          y: height - 74,
+          y: H - 74,
           width: 68,
           height: 54,
           rx: 16,
@@ -2551,7 +2556,7 @@ window.__ModuleLoader__.load({
         h('text', {
           key: 'stump-label',
           x: trunkX,
-          y: height - 44,
+          y: H - 44,
           textAnchor: 'middle',
           style: { fontSize: '15px', fontWeight: 800, fill: '#101014', pointerEvents: 'none' },
         }, String(group.count)),
@@ -2669,8 +2674,8 @@ window.__ModuleLoader__.load({
       }, [onEnter]);
 
       const items = useMemo(() => {
-        const cellW = 252;
-        const cellH = 404;
+        const cellW = 310;
+        const cellH = 440;
         const perRow = Math.max(1, Math.floor((box.w - 24) / cellW));
         return groups.map((group, index) => {
           const col = index % perRow;
