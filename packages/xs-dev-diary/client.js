@@ -3190,7 +3190,10 @@ window.__ModuleLoader__.load({
           .map((edge) => {
             const ax = xOf(indexOf.get(edge.from));
             const bx = xOf(indexOf.get(edge.to));
-            const d = `M ${ax} ${AXIS_Y} L ${ax} ${RAIL_Y} L ${bx} ${RAIL_Y} L ${bx} ${AXIS_Y}`;
+            const ay = AXIS_Y + 34 + (Number(offsets[edge.from]) || 0);
+            const by = AXIS_Y + 34 + (Number(offsets[edge.to]) || 0);
+            const lift = Math.min(ay, by) - 56;
+            const d = `M ${ax} ${ay} C ${ax} ${lift} ${bx} ${lift} ${bx} ${by}`;
             return h('path', {
               key: edge.id,
               d,
@@ -3276,11 +3279,14 @@ window.__ModuleLoader__.load({
                 title: t('edge.branch'),
                 onPointerDown: (event) => {
                   event.stopPropagation();
-                  if (event.button !== 0) return;
+                },
+                onClick: (event) => {
+                  event.stopPropagation();
                   event.preventDefault();
-                  setDraggingId(node.id);
-                  linkRef.current = { from: node.id, x: event.clientX, y: event.clientY };
-                  setLinkFrom({ from: node.id, x: event.clientX, y: event.clientY });
+                  const rect = event.currentTarget.getBoundingClientRect();
+                  linkRef.current = { from: node.id, x: rect.left, y: rect.top };
+                  setLinkFrom({ from: node.id, x: rect.left, y: rect.top });
+                  setGhost(null);
                 },
               }, '＋'),
             ]),
