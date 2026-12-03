@@ -547,6 +547,7 @@ window.__ModuleLoader__.load({
       '.xsdd-haxis-item--center .xsdd-haxis-stem{top:260px;height:30px;}',
       '.xsdd-haxis-card--float{position:relative;}',
       '.xsdd-haxis-item[data-hover="true"] .xsdd-haxis-card{border-color:#FFD400;box-shadow:0 0 0 3px rgba(255,212,0,.3),6px 6px 0 var(--xsdd-ink);}',
+      '.xsdd-haxis-item[data-dragging="true"]{pointer-events:none;opacity:.9;}',
       '.xsdd-haxis-tail{position:absolute;left:50%;bottom:-13px;margin-left:-12px;width:24px;height:24px;border-radius:50%;border:2px solid var(--xsdd-ink);background:var(--tone);color:#101014;font:inherit;font-size:15px;font-weight:800;line-height:1;cursor:crosshair;padding:0;opacity:.5;transition:opacity .14s ease,transform .14s cubic-bezier(.34,1.56,.64,1);}',
       '.xsdd-haxis-card:hover .xsdd-haxis-tail{opacity:1;transform:scale(1.12);}',
       '.xsdd-zoombox{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);z-index:6;display:flex;flex-direction:row;gap:6px;align-items:center;padding:4px 6px;border-radius:999px;border:1.5px solid var(--xsdd-ink);background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 88%,transparent);backdrop-filter:blur(6px);box-shadow:3px 3px 0 var(--xsdd-ink);}',
@@ -3026,6 +3027,7 @@ window.__ModuleLoader__.load({
       });
       const [lineMenu, setLineMenu] = useState(null);
       const [ghost, setGhost] = useState(null);
+      const [draggingId, setDraggingId] = useState(null);
       const [linkFrom, setLinkFrom] = useState(null);
       const [linkHover, setLinkHover] = useState(null);
       const [pick, setPick] = useState(null);
@@ -3092,6 +3094,7 @@ window.__ModuleLoader__.load({
             setLinkFrom(null);
             setLinkHover(null);
             setGhost(null);
+            setDraggingId(null);
             if (target && target !== link.from) {
               setPick({ from: link.from, to: target, x: event.clientX, y: event.clientY });
             }
@@ -3099,6 +3102,7 @@ window.__ModuleLoader__.load({
           }
           const drag = dragRef.current;
           dragRef.current = null;
+          setDraggingId(null);
           if (!drag) return;
           if (!drag.moved) {
             onSelect(drag.id);
@@ -3198,9 +3202,11 @@ window.__ModuleLoader__.load({
             'data-node-id': node.id,
             'data-active': node.id === selectedId ? 'true' : 'false',
             'data-hover': linkHover === node.id ? 'true' : 'false',
+            'data-dragging': draggingId === node.id ? 'true' : 'false',
             style: { '--tone': kindColor(node.kind) },
             onPointerDown: (event) => {
               if (event.button !== 0) return;
+              setDraggingId(node.id);
               dragRef.current = { id: node.id, startY: event.clientY, base: offset, moved: false };
             },
           }, [
@@ -3240,6 +3246,7 @@ window.__ModuleLoader__.load({
                   event.stopPropagation();
                   if (event.button !== 0) return;
                   event.preventDefault();
+                  setDraggingId(node.id);
                   linkRef.current = { from: node.id, x: event.clientX, y: event.clientY };
                   setLinkFrom({ from: node.id, x: event.clientX, y: event.clientY });
                 },
