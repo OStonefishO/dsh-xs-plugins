@@ -522,7 +522,7 @@ window.__ModuleLoader__.load({
       '.xsdd-axis--tree .xsdd-axis-card{border-radius:16px;}',
       '.xsdd-tree .xsdd-axis,.xsdd-line .xsdd-axis{flex:none;overflow:visible;min-height:0;}',
       '.xsdd-group-more{display:block;font-size:10.5px;font-weight:700;opacity:.55;margin-top:2px;}',
-      '.xsdd-forest{position:relative;z-index:1;flex:1;min-height:0;overflow:auto;padding:8px 18px 44px;user-select:none;}',
+      '.xsdd-forest{position:relative;z-index:1;flex:1;min-height:0;overflow:hidden;padding:8px 18px 44px;user-select:none;}',
       '.xsdd-plant{position:absolute;width:310px;border:none;background:transparent;padding:0;cursor:grab;font:inherit;color:inherit;display:flex;flex-direction:column;align-items:center;transition:filter .18s ease;}',
       '.xsdd-plant:hover{filter:brightness(1.06) drop-shadow(0 6px 16px rgba(0,0,0,.32));}',
       '.xsdd-plant[data-dragging="true"]{cursor:grabbing;filter:drop-shadow(0 12px 26px rgba(0,0,0,.55));z-index:3;}',
@@ -2629,6 +2629,7 @@ window.__ModuleLoader__.load({
       });
       const dragRef = useRef(null);
       const panRef = useRef(null);
+      const [pan, setPan] = useState({ x: 0, y: 0 });
       const positionsRef = useRef(positions);
       positionsRef.current = positions;
 
@@ -2648,13 +2649,12 @@ window.__ModuleLoader__.load({
 
       useEffect(() => {
         const onMove = (event) => {
-          const pan = panRef.current;
-          if (pan) {
-            const host = hostRef.current;
-            if (host) {
-              host.scrollLeft = pan.left - (event.clientX - pan.startX);
-              host.scrollTop = pan.top - (event.clientY - pan.startY);
-            }
+          const panDrag = panRef.current;
+          if (panDrag) {
+            setPan({
+              x: panDrag.base.x + (event.clientX - panDrag.startX),
+              y: panDrag.base.y + (event.clientY - panDrag.startY),
+            });
             return;
           }
           const drag = dragRef.current;
@@ -2704,22 +2704,20 @@ window.__ModuleLoader__.load({
       return h('div', {
         className: 'xsdd-forest',
         ref: hostRef,
-        style: { height: `${Math.max(contentHeight, box.h)}px` },
+        style: { height: '100%' },
         onPointerDown: (event) => {
           if (event.button !== 0) return;
-          const host = event.currentTarget;
           panRef.current = {
             startX: event.clientX,
             startY: event.clientY,
-            left: host.scrollLeft,
-            top: host.scrollTop,
+            base: pan,
           };
         },
       }, items.map(({ group, x, y }) => h('button', {
         key: group.kind,
         type: 'button',
         className: 'xsdd-plant',
-        style: { left: `${x}px`, top: `${y}px` },
+        style: { left: `${x - pan.x}px`, top: `${y - pan.y}px` },
         'data-dragging': dragRef.current && dragRef.current.kind === group.kind && dragRef.current.moved ? 'true' : 'false',
         onPointerDown: (event) => {
           event.stopPropagation();
