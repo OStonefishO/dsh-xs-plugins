@@ -551,7 +551,7 @@ window.__ModuleLoader__.load({
       '.xsdd-plant[data-dragging="true"]{cursor:grabbing;filter:drop-shadow(0 12px 26px rgba(0,0,0,.55));z-index:3;}',
       '.xsdd-plant-label{font-size:12px;font-weight:800;margin-top:-12px;max-width:224px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}',
       '.xsdd-forest,.xsdd-haxis{cursor:grab;}',
-      '.xsdd-forest:active,.xsdd-haxis:active{cursor:grabbing;}',
+      '.xsdd-forest[data-panning="true"],.xsdd-haxis:active{cursor:grabbing;}',
       '.xsdd-group-item{display:block;font-size:11px;opacity:.72;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}',
       '.xsdd-daygroup::before{content:none;}',
       '.xsdd-haxis{position:relative;flex:1;min-height:0;box-sizing:border-box;display:flex;gap:22px;padding:76px 34px 44px;overflow-x:auto;overflow-y:hidden;background-image:linear-gradient(to right,color-mix(in srgb,currentColor 7%,transparent) 1px,transparent 1px),linear-gradient(to bottom,color-mix(in srgb,currentColor 7%,transparent) 1px,transparent 1px);background-size:88px 88px;}',
@@ -2739,7 +2739,14 @@ window.__ModuleLoader__.load({
       });
       const dragRef = useRef(null);
       const panRef = useRef(null);
-      const [pan, setPan] = useState({ x: 0, y: 0 });
+      const [pan, setPan] = useState(() => {
+        const saved = readJson('xs-dev-diary:forestpan', null);
+        if (saved && typeof saved === 'object') {
+          return { x: Number(saved.x) || 0, y: Number(saved.y) || 0 };
+        }
+        return { x: 0, y: 0 };
+      });
+      const [panning, setPanning] = useState(false);
       const positionsRef = useRef(positions);
       positionsRef.current = positions;
 
@@ -2762,8 +2769,8 @@ window.__ModuleLoader__.load({
           const panDrag = panRef.current;
           if (panDrag) {
             setPan({
-              x: panDrag.base.x + (event.clientX - panDrag.startX),
-              y: panDrag.base.y + (event.clientY - panDrag.startY),
+              x: Math.max(-2000, Math.min(2000, panDrag.base.x + (event.clientX - panDrag.startX))),
+              y: Math.max(-2000, Math.min(2000, panDrag.base.y + (event.clientY - panDrag.startY))),
             });
             return;
           }
@@ -2779,7 +2786,15 @@ window.__ModuleLoader__.load({
           }));
         };
         const onUp = () => {
-          panRef.current = null;
+          if (panRef.current) {
+            panRef.current = null;
+            setPanning(false);
+            setPan((value) => {
+              writeJson('xs-dev-diary:forestpan', value);
+              return value;
+            });
+            return;
+          }
           const drag = dragRef.current;
           dragRef.current = null;
           if (!drag) return;
@@ -2815,6 +2830,7 @@ window.__ModuleLoader__.load({
         className: 'xsdd-forest',
         ref: hostRef,
         style: { height: '100%' },
+        'data-panning': panning ? 'true' : 'false',
         onPointerDown: (event) => {
           if (event.button !== 0) return;
           panRef.current = {
@@ -2822,6 +2838,7 @@ window.__ModuleLoader__.load({
             startY: event.clientY,
             base: pan,
           };
+          setPanning(true);
         },
       }, [
         ...items.map(({ group, x, y }) => h('button', {
