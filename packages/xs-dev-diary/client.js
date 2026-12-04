@@ -3542,26 +3542,26 @@ window.__ModuleLoader__.load({
           style: { pointerEvents: 'none' },
         }, tagBoxes.map((box) => {
           const collapsed = collapsedSet.has(box.tag);
-          const labelW = Math.min(240, 52 + box.tag.length * 9.6 + String(box.count).length * 8);
+          const cx = (box.left + box.right) / 2;
+          const cy = (box.top + box.bottom) / 2;
+          const radius = Math.hypot((box.right - box.left) / 2, (box.bottom - box.top) / 2) + 18;
+          const labelW = Math.min(230, 46 + box.tag.length * 9.4 + String(box.count).length * 8);
           return h('g', { key: `tag-${box.tag}` }, [
-            h('rect', {
-              key: 'box',
-              x: box.left,
-              y: box.top,
-              width: box.right - box.left,
-              height: box.bottom - box.top,
-              rx: 20,
+            h('circle', {
+              key: 'ring',
+              cx,
+              cy,
+              r: radius,
               fill: box.color,
-              fillOpacity: collapsed ? 0 : 0.09,
+              fillOpacity: collapsed ? 0 : 0.055,
               stroke: box.color,
-              strokeWidth: collapsed ? 3 : 2.6,
-              strokeDasharray: collapsed ? 'none' : '10 8',
-              opacity: 1,
-              style: { filter: `drop-shadow(0 0 7px ${box.color}b0)` },
+              strokeWidth: collapsed ? 3 : 2.4,
+              strokeDasharray: collapsed ? 'none' : '11 10',
+              style: { filter: `drop-shadow(0 0 9px ${box.color}99)` },
             }),
             h('g', {
               key: 'head',
-              transform: `translate(${box.left}, ${box.top - 26})`,
+              transform: `translate(${cx - labelW / 2}, ${cy - radius - 18})`,
               style: { pointerEvents: 'auto', cursor: 'pointer' },
               onClick: (event) => {
                 event.stopPropagation();
