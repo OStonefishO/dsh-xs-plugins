@@ -117,6 +117,7 @@ window.__ModuleLoader__.load({
       'menu.detach': '断开与主轴的连接',
       'menu.reconnect': '重新连到主轴',
       'menu.linkFrom': '拉一条线连接到…',
+      'editor.parent.search': '搜索节点标题 / 标签…',
       'link.mode.off': '连线模式：关',
       'link.mode.on': '连线模式：开',
       'link.mode.pick': '点第二张卡片建立连线',
@@ -244,6 +245,7 @@ window.__ModuleLoader__.load({
       'menu.detach': 'Detach from axis',
       'menu.reconnect': 'Reconnect to axis',
       'menu.linkFrom': 'Draw a link to…',
+      'editor.parent.search': 'Search title / tag…',
       'link.mode.off': 'Link mode: off',
       'link.mode.on': 'Link mode: on',
       'link.mode.pick': 'Click a second card to link',
@@ -3689,6 +3691,15 @@ window.__ModuleLoader__.load({
     function NodeEditor(props) {
       const { mode, node, nodes, initialParent, initialKind, t, onClose, onSave, onRemove } = props;
       const [draft, setDraft] = useState(() => (node ? draftFromNode(node) : { ...EMPTY_DRAFT, parentId: initialParent || '', kind: initialKind || 'note' }));
+      const [parentQuery, setParentQuery] = useState('');
+      const parentOptions = useMemo(() => {
+        const needle = parentQuery.trim().toLowerCase();
+        const list = nodes.filter((entry) => !node || entry.id !== node.id);
+        if (needle.length === 0) return list.slice(0, 300);
+        return list
+          .filter((entry) => `${entry.title}\n${entry.tags.join(' ')}\n${entry.kind}`.toLowerCase().includes(needle))
+          .slice(0, 200);
+      }, [nodes, parentQuery, node]);
       const [busy, setBusy] = useState(false);
       const draftRef = useRef(draft);
       draftRef.current = draft;
@@ -3787,6 +3798,14 @@ window.__ModuleLoader__.load({
           ]),
           mode === 'create' ? h('div', { key: 'parent', className: 'xsdd-field' }, [
             h('label', { key: 'l', className: 'xsdd-field-label' }, t('editor.parent')),
+            h('input', {
+              key: 'q',
+              className: 'xsdd-input',
+              style: { marginBottom: '6px' },
+              placeholder: t('editor.parent.search'),
+              value: parentQuery,
+              onChange: (event) => setParentQuery(event.target.value),
+            }),
             h('select', {
               key: 's',
               className: 'xsdd-select',
@@ -3794,7 +3813,7 @@ window.__ModuleLoader__.load({
               onChange: (event) => set('parentId', event.target.value),
             }, [
               h('option', { key: 'none', value: '' }, t('editor.parent.none')),
-              ...nodes.slice(0, 300).map((entry) => h('option', { key: entry.id, value: entry.id }, `${t(`kind.${entry.kind}`)} · ${entry.title}`)),
+              ...parentOptions.map((entry) => h('option', { key: entry.id, value: entry.id }, `${t(`kind.${entry.kind}`)} · ${entry.title}`)),
             ]),
           ]) : null,
         ]),
@@ -4090,7 +4109,13 @@ window.__ModuleLoader__.load({
           result = await postOp({ op: 'update', id: editor.node.id, ...payload });
           if (result?.ok) setSelectedId(editor.node.id);
         } else {
-          result = await postOp({ op: 'add', ...payload, parentId: draft.parentId, sessionId: 'workbench' });
+          result = await postOp({
+            op: 'add',
+            ...payload,
+            parentId: draft.parentId,
+            sessionId: groupBy === 'session' && scope ? scope : 'workbench',
+            sessionTitle: groupBy === 'session' && scopeGroup ? scopeGroup.label : '',
+          });
           if (result?.ok && result.nodeId) setSelectedId(result.nodeId);
         }
         if (result?.ok) {

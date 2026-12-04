@@ -515,7 +515,11 @@ function dispatch(op, payload) {
       }).then((result) => ({ state: result.state }));
     case 'add':
       return mutate((state) => {
-        const node = addNode(state, payload, { sessionId: textOf(payload.sessionId), sessionTitle: '工作台手动记录', cwd: '' });
+        const node = addNode(state, payload, {
+          sessionId: textOf(payload.sessionId),
+          sessionTitle: textOf(payload.sessionTitle) || '工作台手动记录',
+          cwd: '',
+        });
         return { state, nodeId: node.id };
       }).then((result) => ({ state: result.state, nodeId: result.nodeId }));
     case 'update':
