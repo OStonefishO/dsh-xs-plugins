@@ -3061,6 +3061,8 @@ window.__ModuleLoader__.load({
       const [draggingId, setDraggingId] = useState(null);
       const [cardMenu, setCardMenu] = useState(null);
       const [hoverEdge, setHoverEdge] = useState(null);
+      const [marquee, setMarquee] = useState(null);
+      const marqueeRef = useRef(null);
       const [linkMode, setLinkMode] = useState(false);
       const [linkAnchor, setLinkAnchor] = useState(null);
       const suppressClickRef = useRef(false);
@@ -3107,6 +3109,14 @@ window.__ModuleLoader__.load({
         };
 
         const onMove = (event) => {
+          if (marqueeRef.current) {
+            const m = marqueeRef.current;
+            m.x1 = event.clientX;
+            m.y1 = event.clientY;
+            if (!m.moved && Math.abs(m.x1 - m.x0) + Math.abs(m.y1 - m.y0) > 8) m.moved = true;
+            setMarquee({ x0: m.x0, y0: m.y0, x1: m.x1, y1: m.y1 });
+            return;
+          }
           const pan = panRef.current;
           if (pan) {
             const host = hostRef.current;
@@ -3150,6 +3160,32 @@ window.__ModuleLoader__.load({
         };
 
         const onUp = (event) => {
+          if (marqueeRef.current) {
+            const m = marqueeRef.current;
+            marqueeRef.current = null;
+            setMarquee(null);
+            if (m.moved) {
+              const host = hostRef.current;
+              const left = Math.min(m.x0, m.x1);
+              const right = Math.max(m.x0, m.x1);
+              const top = Math.min(m.y0, m.y1);
+              const bottom = Math.max(m.y0, m.y1);
+              const hits = [];
+              if (host) {
+                for (const card of host.querySelectorAll('[data-card-id]')) {
+                  const rect = card.getBoundingClientRect();
+                  if (rect.right > left && rect.left < right && rect.bottom > top && rect.top < bottom) {
+                    hits.push(card.getAttribute('data-card-id'));
+                  }
+                }
+              }
+              if (hits.length > 0 && typeof onToggleSelect === 'function') {
+                for (const id of hits) onToggleSelect(id);
+              }
+            }
+            event.preventDefault();
+            return;
+          }
           panRef.current = null;
           const link = linkRef.current;
           if (link) {
@@ -3241,6 +3277,18 @@ window.__ModuleLoader__.load({
         className: 'xsdd-haxis xsdd-haxis--center',
         ref: hostRef,
         onPointerDown: (event) => {
+          if (event.button === 2) {
+            marqueeRef.current = {
+              x0: event.clientX,
+              y0: event.clientY,
+              x1: event.clientX,
+              y1: event.clientY,
+              moved: false,
+            };
+            setMarquee({ x0: event.clientX, y0: event.clientY, x1: event.clientX, y1: event.clientY });
+            event.preventDefault();
+            return;
+          }
           if (event.button !== 0) return;
           if (!event.altKey && event.target.closest('[data-node-id]')) return;
           const host = event.currentTarget;
@@ -3250,6 +3298,9 @@ window.__ModuleLoader__.load({
             left: host.scrollLeft,
             top: host.scrollTop,
           };
+        },
+        onContextMenu: (event) => {
+          if (event.target === event.currentTarget) event.preventDefault();
         },
       }, [
         h('div', { key: 'line', className: 'xsdd-haxis-line' }),
@@ -3483,6 +3534,21 @@ window.__ModuleLoader__.load({
             ]),
           ]);
         }),
+        marquee !== null && Math.abs(marquee.x1 - marquee.x0) + Math.abs(marquee.y1 - marquee.y0) > 4 ? h('div', {
+          key: 'marquee',
+          style: {
+            position: 'fixed',
+            left: `${Math.min(marquee.x0, marquee.x1)}px`,
+            top: `${Math.min(marquee.y0, marquee.y1)}px`,
+            width: `${Math.abs(marquee.x1 - marquee.x0)}px`,
+            height: `${Math.abs(marquee.y1 - marquee.y0)}px`,
+            border: '1.5px dashed #FFD400',
+            background: 'rgba(255,212,0,.1)',
+            borderRadius: '4px',
+            pointerEvents: 'none',
+            zIndex: 2147483000,
+          },
+        }) : null,
         cardMenu !== null ? h(MiniMenu, {
           key: 'card-menu',
           x: cardMenu.x,
