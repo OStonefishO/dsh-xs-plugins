@@ -558,7 +558,8 @@ window.__ModuleLoader__.load({
       '.xsdd-haxis-item--center{padding-top:260px;height:100%;}',
       '.xsdd-haxis-item--center .xsdd-haxis-dot{top:251px;}',
       '.xsdd-haxis-item--center .xsdd-haxis-stem{top:260px;height:30px;}',
-      '.xsdd-haxis-card--float{position:relative;}',
+      '.xsdd-haxis-card--float{position:relative;transform:translate(var(--ox,0px),var(--oy,0px));transition:transform .16s cubic-bezier(.34,1.56,.64,1),border-color .16s ease,box-shadow .16s ease;}',
+      '.xsdd-haxis-item[data-hover="true"] .xsdd-haxis-card--float{transform:translate(var(--ox,0px),var(--oy,0px)) scale(1.06);}',
       '.xsdd-haxis-item[data-hover="true"] .xsdd-haxis-card{border-color:#FFD400;box-shadow:0 0 0 3px rgba(255,212,0,.3),6px 6px 0 var(--xsdd-ink);}',
       '.xsdd-haxis-item[data-anchor="true"] .xsdd-haxis-card{border-color:#FFD400;box-shadow:0 0 0 4px rgba(255,212,0,.45),6px 6px 0 var(--xsdd-ink);animation:xsdd-anchor-pulse 1.2s ease-in-out infinite;}',
       '@keyframes xsdd-anchor-pulse{0%,100%{box-shadow:0 0 0 4px rgba(255,212,0,.45),6px 6px 0 var(--xsdd-ink);}50%{box-shadow:0 0 0 9px rgba(255,212,0,.16),6px 6px 0 var(--xsdd-ink);}}',
@@ -3040,6 +3041,7 @@ window.__ModuleLoader__.load({
       });
       const [lineMenu, setLineMenu] = useState(null);
       const [ghost, setGhost] = useState(null);
+      const [linkStart, setLinkStart] = useState(null);
       const [draggingId, setDraggingId] = useState(null);
       const [cardMenu, setCardMenu] = useState(null);
       const [linkMode, setLinkMode] = useState(false);
@@ -3064,6 +3066,7 @@ window.__ModuleLoader__.load({
           setLinkFrom(null);
           setLinkHover(null);
           setGhost(null);
+          setLinkStart(null);
         };
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);
@@ -3140,6 +3143,7 @@ window.__ModuleLoader__.load({
             setLinkFrom(null);
             setLinkHover(null);
             setGhost(null);
+            setLinkStart(null);
             setDraggingId(null);
             if (target && target !== link.from) {
               setPick({ from: link.from, to: target, x: event.clientX, y: event.clientY });
@@ -3248,37 +3252,59 @@ window.__ModuleLoader__.load({
             const by = AXIS_Y + 34 + toOff.y;
             const lift = Math.min(ay, by) - 56;
             const d = `M ${ax} ${ay} C ${ax} ${lift} ${bx} ${lift} ${bx} ${by}`;
-            return h('path', {
-              key: edge.id,
-              d,
-              fill: 'none',
-              stroke: '#FFD400',
-              strokeWidth: 2.6,
-              opacity: 0.95,
-              strokeDasharray: '7 6',
-              strokeLinecap: 'round',
-              style: {
-                pointerEvents: 'stroke',
-                cursor: 'pointer',
-                filter: 'drop-shadow(0 0 5px rgba(255,212,0,.75))',
-              },
-              onContextMenu: (event) => {
-                event.preventDefault();
-                event.stopPropagation();
-                setLineMenu({ kind: 'edge', id: edge.id, x: event.clientX, y: event.clientY });
-              },
-            });
+            return h('g', { key: edge.id }, [
+              h('path', {
+                key: 'line',
+                d,
+                fill: 'none',
+                stroke: '#FFD400',
+                strokeWidth: 2.6,
+                opacity: 0.95,
+                strokeDasharray: '7 6',
+                strokeLinecap: 'round',
+                style: {
+                  pointerEvents: 'stroke',
+                  cursor: 'pointer',
+                  filter: 'drop-shadow(0 0 5px rgba(255,212,0,.75))',
+                },
+                onContextMenu: (event) => {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  setLineMenu({ kind: 'edge', id: edge.id, x: event.clientX, y: event.clientY });
+                },
+              }),
+              h('g', {
+                key: 'del',
+                transform: `translate(${(ax + bx) / 2}, ${(ay + by) / 2 - 8})`,
+                style: { cursor: 'pointer' },
+                onClick: (event) => {
+                  event.stopPropagation();
+                  if (typeof onRemoveLink === 'function') onRemoveLink(edge.id);
+                },
+              }, [
+                h('circle', {
+                  key: 'c',
+                  r: 9,
+                  fill: '#101014',
+                  stroke: '#FFD400',
+                  strokeWidth: 1.8,
+                  opacity: 0.92,
+                }),
+                h('text', {
+                  key: 't',
+                  y: 4,
+                  textAnchor: 'middle',
+                  style: { fontSize: '12px', fontWeight: 800, fill: '#FFD400' },
+                }, '×'),
+              ]),
+            ]);
           })),
-        ghost !== null && linkFrom !== null ? (() => {
-          const index = indexOf.get(linkFrom.from);
-          if (index === undefined) return null;
-          const startX = xOf(index) + offsetOf(linkFrom.from).x;
-          const startY = AXIS_Y + 34 + offsetOf(linkFrom.from).y + 120;
+        ghost !== null && linkFrom !== null && linkStart !== null ? (() => {
           return h('g', { key: 'ghost' }, [
             h('circle', {
               key: 'from',
-              cx: startX,
-              cy: startY,
+              cx: linkStart.x,
+              cy: linkStart.y,
               r: 5,
               fill: '#FFD400',
               stroke: '#101014',
@@ -3286,21 +3312,22 @@ window.__ModuleLoader__.load({
             }),
             h('path', {
               key: 'line',
-              d: `M ${startX} ${startY} L ${ghost.x} ${ghost.y}`,
+              d: `M ${linkStart.x} ${linkStart.y} Q ${(linkStart.x + ghost.x) / 2} ${Math.min(linkStart.y, ghost.y) - 40} ${ghost.x} ${ghost.y}`,
               fill: 'none',
               stroke: '#FFD400',
-              strokeWidth: 2.4,
-              strokeDasharray: '7 6',
+              strokeWidth: 2.8,
+              strokeDasharray: '8 6',
               opacity: 0.95,
+              style: { filter: 'drop-shadow(0 0 6px rgba(255,212,0,.85))' },
             }),
             h('circle', {
               key: 'to',
               cx: ghost.x,
               cy: ghost.y,
-              r: 6,
+              r: 7,
               fill: 'none',
               stroke: '#FFD400',
-              strokeWidth: 2,
+              strokeWidth: 2.4,
             }),
           ]);
         })() : null,
@@ -3381,7 +3408,7 @@ window.__ModuleLoader__.load({
               key: 'card',
               className: 'xsdd-haxis-card xsdd-haxis-card--float',
               'data-card-id': node.id,
-              style: { transform: `translate(${off.x}px, ${off.y}px)` },
+              style: { '--ox': `${off.x}px`, '--oy': `${off.y}px` },
             }, [
               h('span', { key: 'time', className: 'xsdd-haxis-time' }, relativeTime(node.createdAt, t)),
               h('span', { key: 'title', className: 'xsdd-haxis-title' }, node.title),
@@ -3393,12 +3420,23 @@ window.__ModuleLoader__.load({
                 title: t('menu.linkFrom'),
                 onPointerDown: (event) => {
                   event.stopPropagation();
-                },
-                onClick: (event) => {
-                  event.stopPropagation();
-                  event.preventDefault();
-                  setLinkMode(true);
-                  setLinkAnchor(node.id);
+                  if (event.button !== 0) return;
+                  const host = hostRef.current;
+                  const host2 = event.currentTarget.closest('[data-card-id]');
+                  if (!host || !host2) return;
+                  const box = host.getBoundingClientRect();
+                  const z = Number(zoom) || 1;
+                  const rect = host2.getBoundingClientRect();
+                  setLinkStart({
+                    x: (rect.left + rect.width / 2 - box.left) / z + host.scrollLeft,
+                    y: (rect.bottom - box.top) / z + host.scrollTop,
+                  });
+                  setGhost({
+                    x: (rect.left + rect.width / 2 - box.left) / z + host.scrollLeft,
+                    y: (rect.bottom - box.top) / z + host.scrollTop + 24,
+                  });
+                  linkRef.current = { from: node.id, x: event.clientX, y: event.clientY };
+                  setLinkFrom({ from: node.id, x: event.clientX, y: event.clientY });
                 },
               }, '＋'),
             ]),
