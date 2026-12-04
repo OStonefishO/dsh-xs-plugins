@@ -125,6 +125,7 @@ function normalizeState(raw) {
       createdAt: textOf(node.createdAt) || nowIso(),
       updatedAt: textOf(node.updatedAt) || textOf(node.createdAt) || nowIso(),
       source: node.source && typeof node.source === 'object' ? node.source : {},
+      ...(typeof node.deletedAt === 'string' ? { deletedAt: node.deletedAt } : {}),
     })),
     edges: edges.map((edge) => ({
       id: typeof edge.id === 'string' ? edge.id : newId('e'),
@@ -537,6 +538,18 @@ function dispatch(op, payload) {
         return { state };
       }).then((result) => ({ state: result.state }));
     case 'remove':
+      return mutate((state) => {
+        const node = state.nodes.find((entry) => entry.id === textOf(payload.id));
+        if (node) node.deletedAt = nowIso();
+        return { state };
+      }).then((result) => ({ state: result.state }));
+    case 'restore':
+      return mutate((state) => {
+        const node = state.nodes.find((entry) => entry.id === textOf(payload.id));
+        if (node) delete node.deletedAt;
+        return { state };
+      }).then((result) => ({ state: result.state }));
+    case 'purge':
       return mutate((state) => {
         removeNode(state, textOf(payload.id));
         return { state };

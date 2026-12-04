@@ -118,6 +118,10 @@ window.__ModuleLoader__.load({
       'menu.reconnect': '重新连到主轴',
       'menu.linkFrom': '拉一条线连接到…',
       'editor.parent.search': '搜索节点标题 / 标签…',
+      'trash.title': '回收站',
+      'trash.empty': '回收站是空的',
+      'trash.restore': '恢复',
+      'trash.purge': '永久删除',
       'link.mode.off': '连线模式：关',
       'link.mode.on': '连线模式：开',
       'link.mode.pick': '点第二张卡片建立连线',
@@ -246,6 +250,10 @@ window.__ModuleLoader__.load({
       'menu.reconnect': 'Reconnect to axis',
       'menu.linkFrom': 'Draw a link to…',
       'editor.parent.search': 'Search title / tag…',
+      'trash.title': 'Trash',
+      'trash.empty': 'Trash is empty',
+      'trash.restore': 'Restore',
+      'trash.purge': 'Delete forever',
       'link.mode.off': 'Link mode: off',
       'link.mode.on': 'Link mode: on',
       'link.mode.pick': 'Click a second card to link',
@@ -542,12 +550,18 @@ window.__ModuleLoader__.load({
       '.xsdd-haxis-card{display:flex;flex-direction:column;gap:7px;padding:13px 15px;border-radius:18px;border:2.5px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1);box-shadow:4px 4px 0 var(--xsdd-ink);transition:transform .16s cubic-bezier(.34,1.56,.64,1),box-shadow .16s ease,border-color .16s ease;}',
       '.xsdd-haxis-item:hover .xsdd-haxis-card{border-color:#FFD400;box-shadow:6px 6px 0 var(--xsdd-ink);}',
       '.xsdd-haxis-card[data-active="true"]{box-shadow:inset 3px 0 0 #FFD400,3px 3px 0 var(--xsdd-ink);}',
+      '.xsdd-haxis-card[data-picked="true"]{border-color:#00D1FF;box-shadow:0 0 0 3px rgba(0,209,255,.4),3px 3px 0 var(--xsdd-ink);}',
       '.xsdd-haxis-time{font-size:10px;font-weight:700;color:var(--dsw-alias-label-secondary);}',
       '.xsdd-haxis-title{font-size:12.5px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}',
       '.xsdd-haxis-body{font-size:11px;line-height:1.5;color:var(--dsw-alias-label-secondary);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;}',
       '.xsdd-haxis--center{height:560px;min-height:560px;padding:0 34px;overflow-y:auto;align-items:flex-start;}',
       '.xsdd-axis-edges{position:absolute;left:0;top:0;overflow:visible;}',
       '.xsdd-timeline{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden;}',
+      '.xsdd-trash{display:flex;flex-direction:column;gap:8px;padding:14px 18px 18px;overflow:auto;max-height:62vh;}',
+      '.xsdd-trash-row{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:12px;border:1.5px solid var(--dsw-alias-border-l1);}',
+      '.xsdd-trash-title{flex:1;min-width:0;font-size:12px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}',
+      '.xsdd-trash-at{font-size:10.5px;color:var(--dsw-alias-label-secondary);}',
+      '.xsdd-trash-empty{padding:24px 0;text-align:center;font-size:12px;color:var(--dsw-alias-label-secondary);}',
       '.xsdd-timeline-bar{flex:none;display:flex;align-items:center;gap:8px;padding:8px 34px 0;}',
       '.xsdd-linkmode{border:1.5px solid var(--xsdd-ink);background:transparent;color:inherit;font:inherit;font-size:11px;font-weight:700;padding:4px 12px;border-radius:999px;cursor:pointer;opacity:.7;}',
       '.xsdd-linkmode[data-on="true"]{background:#FFD400;color:#101014;opacity:1;border-color:#101014;}',
@@ -3032,7 +3046,7 @@ window.__ModuleLoader__.load({
     }
 
     function TimelineView(props) {
-      const { nodes, edges, zoom, selectedId, onSelect, onLink, onRemoveLink, t, scope, kindGroups, onEnter } = props;
+      const { nodes, edges, zoom, selectedId, onSelect, onLink, onRemoveLink, t, scope, kindGroups, onEnter, selection, onToggleSelect } = props;
       const [offsets, setOffsets] = useState(() => {
         const saved = readJson('xs-dev-diary:axis-offsets', null);
         return saved && typeof saved === 'object' ? saved : {};
@@ -3397,6 +3411,7 @@ window.__ModuleLoader__.load({
               'data-hover': linkHover === node.id ? 'true' : 'false',
               'data-anchor': linkAnchor === node.id ? 'true' : 'false',
               'data-dragging': draggingId === node.id ? 'true' : 'false',
+              'data-picked': selection && selection.has(node.id) ? 'true' : 'false',
               style: { '--ox': `${off.x}px`, '--oy': `${off.y}px` },
               onPointerDown: (event) => {
                 if (event.button !== 0) return;
@@ -3415,6 +3430,11 @@ window.__ModuleLoader__.load({
                 setCardMenu({ id: node.id, x: event.clientX, y: event.clientY });
               },
               onClick: (event) => {
+                if (event.ctrlKey || event.metaKey || event.shiftKey) {
+                  event.stopPropagation();
+                  if (typeof onToggleSelect === 'function') onToggleSelect(node.id);
+                  return;
+                }
                 if (suppressClickRef.current) {
                   suppressClickRef.current = false;
                   return;
@@ -3932,7 +3952,9 @@ window.__ModuleLoader__.load({
       const { store, refresh, t, selectPanel } = props;
       const snapshot = useStore(store);
       const state = snapshot.state;
-      const nodes = state?.nodes ?? [];
+      const allNodes = state?.nodes ?? [];
+      const nodes = allNodes.filter((node) => !node.deletedAt);
+      const trashNodes = allNodes.filter((node) => Boolean(node.deletedAt));
       const edges = state?.edges ?? [];
       const recording = state?.settings?.recording === true;
       const [view, setView] = useState(() => {
@@ -3953,6 +3975,8 @@ window.__ModuleLoader__.load({
         const saved = readJson('xs-dev-diary:labels', null);
         return saved && typeof saved === 'object' ? saved : {};
       });
+      const [trashOpen, setTrashOpen] = useState(false);
+      const [selection, setSelection] = useState(() => new Set());
       const [zoom, setZoom] = useState(() => {
         const saved = Number(readJson('xs-dev-diary:zoom', 1));
         return Number.isFinite(saved) && saved >= 0.5 && saved <= 1.6 ? saved : 1;
@@ -4219,6 +4243,27 @@ window.__ModuleLoader__.load({
           }),
           h('button', { key: 'export', type: 'button', className: 'xsdd-btn', 'data-ghost': 'true', onClick: copyMarkdown }, t('work.export')),
           h('button', {
+            key: 'trash',
+            type: 'button',
+            className: 'xsdd-btn',
+            'data-ghost': 'true',
+            title: t('trash.title'),
+            onClick: () => setTrashOpen(true),
+          }, `${t('trash.title')} · ${trashNodes.length}`),
+          selection.size > 0 ? h('button', {
+            key: 'bulkdel',
+            type: 'button',
+            className: 'xsdd-btn xsdd-danger',
+            onClick: () => {
+              const ids = Array.from(selection);
+              setSelection(new Set());
+              Promise.all(ids.map((id) => postOp({ op: 'remove', id }))).then(() => {
+                refresh();
+                notify(`${ids.length} 个节点已移入回收站`);
+              });
+            },
+          }, `删除选中 · ${selection.size}`) : null,
+          h('button', {
             key: 'rec',
             type: 'button',
             className: 'xsdd-btn',
@@ -4332,6 +4377,13 @@ window.__ModuleLoader__.load({
                 onRemoveLink: removeLink,
                 scope,
                 kindGroups,
+                selection,
+                onToggleSelect: (id) => setSelection((prev) => {
+                  const next = new Set(prev);
+                  if (next.has(id)) next.delete(id);
+                  else next.add(id);
+                  return next;
+                }),
                 onEnter: enterScope,
                 t,
               }),
@@ -4364,6 +4416,35 @@ window.__ModuleLoader__.load({
           h('i', { key: 'i', style: { background: kindColor(kind) } }),
           t(`kind.${kind}`),
         ]))),
+        trashOpen ? h('div', {
+          key: 'trash',
+          className: 'xsdd-modal-mask',
+          onPointerDown: (event) => { if (event.target === event.currentTarget) setTrashOpen(false); },
+        }, h('div', { className: 'xsdd-modal', style: { width: '600px' } }, [
+          h('div', { key: 'head', className: 'xsdd-modal-head' }, [
+            h('h3', { key: 't', className: 'xsdd-modal-title' }, t('trash.title')),
+            h('button', { key: 'x', type: 'button', className: 'xsdd-iconbtn', onClick: () => setTrashOpen(false) }, 'Esc'),
+          ]),
+          h('div', { key: 'body', className: 'xsdd-trash' }, trashNodes.length === 0
+            ? h('div', { key: 'empty', className: 'xsdd-trash-empty' }, t('trash.empty'))
+            : trashNodes.map((node) => h('div', { key: node.id, className: 'xsdd-trash-row' }, [
+              h('span', { key: 'k', className: 'xsdd-chip', style: { background: kindColor(node.kind) } }, t(`kind.${node.kind}`)),
+              h('span', { key: 'title', className: 'xsdd-trash-title' }, node.title),
+              h('span', { key: 'at', className: 'xsdd-trash-at' }, relativeTime(node.deletedAt, t)),
+              h('button', {
+                key: 'restore',
+                type: 'button',
+                className: 'xsdd-btn',
+                onClick: () => postOp({ op: 'restore', id: node.id }).then(refresh),
+              }, t('trash.restore')),
+              h('button', {
+                key: 'purge',
+                type: 'button',
+                className: 'xsdd-btn xsdd-danger',
+                onClick: () => postOp({ op: 'purge', id: node.id }).then(refresh),
+              }, t('trash.purge')),
+            ]))),
+        ])) : null,
         editor ? h(NodeEditor, {
           key: 'editor',
           mode: editor.mode,
