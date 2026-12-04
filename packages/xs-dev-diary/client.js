@@ -130,6 +130,10 @@ window.__ModuleLoader__.load({
       'bulk.group.hint': '给选中的节点打上同一个标签',
       'bulk.group.heading': '给 {n} 个节点打标签',
       'bulk.group.done': '已给 {n} 个节点打上「{tag}」',
+      'bulk.group.done2': '已把 {n} 个节点编成「{tag}」',
+      'menu.renameGroup': '重命名这一组',
+      'menu.renameGroup.prompt': '新的组名',
+      'menu.deleteNodeGroup': '删除这一组（只解散，不删节点）',
       'bulk.untag.done': '已取消编组「{tag}」',
       'menu.selectGroup': '选中整组',
       'menu.collapse': '折叠这一组',
@@ -278,6 +282,10 @@ window.__ModuleLoader__.load({
       'bulk.group.hint': 'Tag every selected node',
       'bulk.group.heading': 'Tag {n} nodes',
       'bulk.group.done': 'Tagged {n} nodes with "{tag}"',
+      'bulk.group.done2': 'Grouped {n} nodes as "{tag}"',
+      'menu.renameGroup': 'Rename group',
+      'menu.renameGroup.prompt': 'New group name',
+      'menu.deleteNodeGroup': 'Delete group (nodes stay)',
       'bulk.untag.done': 'Ungrouped "{tag}"',
       'menu.selectGroup': 'Select whole group',
       'menu.collapse': 'Collapse group',
@@ -1132,7 +1140,7 @@ window.__ModuleLoader__.load({
     }
 
     function NodeGraph(props) {
-      const { nodes, edges, selectedId, onSelect, onLink, onRemoveLink, onRenameNode, onEditNode, onRemoveNode, selection, onSetSelection, showGroups, t } = props;
+      const { nodes, edges, selectedId, onSelect, onLink, onRemoveLink, onRenameNode, onEditNode, onRemoveNode, selection, onSetSelection, showGroups, nodeGroups, onRenameNodeGroup, onDeleteNodeGroup, t } = props;
       const hostRef = useRef(null);
       const { sim, tick, startLoop, persist, reset } = useGraphLayout(nodes, edges);
       const [, setViewportTick] = useState(0);
@@ -1447,38 +1455,28 @@ window.__ModuleLoader__.load({
       })();
 
       const tagGroups = (() => {
-        const map = new Map();
-        for (const node of nodes) {
-          for (const tag of node.tags || []) {
-            if (!map.has(tag)) map.set(tag, []);
-            map.get(tag).push(node);
-          }
-        }
-        const colors = ['#00D1FF', '#FFD400', '#FF4D6D', '#7C4DFF', '#00E38C', '#FF7A00', '#FF8FB1', '#9BE15D'];
+        if (showGroups === false || !Array.isArray(nodeGroups) || nodeGroups.length === 0) return [];
         const out = [];
-        for (const [tag, list] of map.entries()) {
-          if (list.length < 2) continue;
+        for (const group of nodeGroups) {
+          const members = (group.members || []).filter((id) => sim.current.pos.has(id) && nodes.some((node) => node.id === id));
+          if (members.length < 1) continue;
           let minX = Infinity;
           let minY = Infinity;
           let maxX = -Infinity;
           let maxY = -Infinity;
-          let counted = 0;
-          for (const node of list) {
-            const point = sim.current.pos.get(node.id);
-            if (!point) continue;
+          for (const id of members) {
+            const point = sim.current.pos.get(id);
             minX = Math.min(minX, point.x);
             maxX = Math.max(maxX, point.x + 170);
             minY = Math.min(minY, point.y);
             maxY = Math.max(maxY, point.y + 46);
-            counted += 1;
           }
-          if (counted < 2) continue;
-          let hash = 0;
-          for (let i = 0; i < tag.length; i += 1) hash = (hash * 31 + tag.charCodeAt(i)) % 997;
           out.push({
-            tag,
-            count: list.length,
-            color: colors[hash % colors.length],
+            tag: group.name,
+            groupId: group.id,
+            color: group.color || '#00D1FF',
+            count: members.length,
+            ids: members,
             cx: (minX + maxX) / 2,
             cy: (minY + maxY) / 2,
             rx: Math.max(140, (maxX - minX) / 2 + 40),
@@ -1540,7 +1538,7 @@ window.__ModuleLoader__.load({
                 onContextMenu: (event) => {
                   event.preventDefault();
                   event.stopPropagation();
-                  setTagMenu({ tag: group.tag, x: event.clientX, y: event.clientY });
+                  setTagMenu({ tag: group.tag, groupId: group.groupId, x: event.clientX, y: event.clientY });
                 },
               }),
               h('text', {
@@ -1840,6 +1838,22 @@ window.__ModuleLoader__.load({
               key: 'link',
               label: tagAnchor === tagMenu.tag ? t('menu.cancelLink') : t('menu.linkGroup'),
               onClick: () => setTagAnchor(tagAnchor === tagMenu.tag ? null : tagMenu.tag),
+            },
+            {
+              key: 'rename',
+              label: t('menu.renameGroup'),
+              onClick: () => {
+                const name = window.prompt(t('menu.renameGroup.prompt'), tagMenu.tag);
+                if (name && typeof onRenameNodeGroup === 'function') onRenameNodeGroup(tagMenu.groupId, name);
+              },
+            },
+            {
+              key: 'delete',
+              label: t('menu.deleteNodeGroup'),
+              danger: true,
+              onClick: () => {
+                if (typeof onDeleteNodeGroup === 'function') onDeleteNodeGroup(tagMenu.groupId);
+              },
             },
             ...tagLinks
               .filter((link) => link.from === tagMenu.tag || link.to === tagMenu.tag)
@@ -3378,7 +3392,7 @@ window.__ModuleLoader__.load({
     }
 
     function TimelineView(props) {
-      const { nodes, edges, zoom, selectedId, onSelect, onLink, onRemoveLink, t, scope, kindGroups, onEnter, selection, onToggleSelect, onSetSelection, onDeleteGroup, onUntag, showGroups } = props;
+      const { nodes, edges, zoom, selectedId, onSelect, onLink, onRemoveLink, t, scope, kindGroups, onEnter, selection, onToggleSelect, onSetSelection, onDeleteGroup, onUntag, showGroups, nodeGroups, onRenameNodeGroup, onDeleteNodeGroup } = props;
       const [offsets, setOffsets] = useState(() => {
         const saved = readJson('xs-dev-diary:axis-offsets', null);
         return saved && typeof saved === 'object' ? saved : {};
@@ -3590,39 +3604,31 @@ window.__ModuleLoader__.load({
 
       const TAG_COLORS = ['#00D1FF', '#FFD400', '#FF4D6D', '#7C4DFF', '#00E38C', '#FF7A00', '#FF8FB1', '#9BE15D'];
       const tagBoxes = (() => {
-        const map = new Map();
-        for (const node of ordered) {
-          for (const tag of node.tags || []) {
-            if (!map.has(tag)) map.set(tag, []);
-            map.get(tag).push(node);
-          }
-        }
-        const boxes = [];
-        for (const [tag, list] of map.entries()) {
-          if (list.length < 2) continue;
-          const rects = list.map((node) => {
-            const index = indexOf.get(node.id);
-            if (index === undefined) return null;
-            const off = offsetOf(node.id);
+        if (showGroups === false || !Array.isArray(nodeGroups) || nodeGroups.length === 0) return [];
+        const out = [];
+        for (const group of nodeGroups) {
+          const members = (group.members || []).filter((id) => indexOf.has(id));
+          if (members.length < 1) continue;
+          const rects = members.map((id) => {
+            const index = indexOf.get(id);
+            const off = offsetOf(id);
             const cx = xOf(index) + off.x;
             const top = AXIS_Y + 34 + off.y;
             return { left: cx - 134, top, right: cx + 134, bottom: top + 150 };
-          }).filter(Boolean);
-          if (rects.length < 2) continue;
-          let hash = 0;
-          for (let i = 0; i < tag.length; i += 1) hash = (hash * 31 + tag.charCodeAt(i)) % 997;
-          boxes.push({
-            tag,
-            count: list.length,
-            ids: list.map((node) => node.id),
-            color: TAG_COLORS[hash % TAG_COLORS.length],
+          });
+          out.push({
+            tag: group.name,
+            groupId: group.id,
+            color: group.color || '#00D1FF',
+            count: members.length,
+            ids: members,
             left: Math.min(...rects.map((r) => r.left)) - 18,
             top: Math.min(...rects.map((r) => r.top)) - 34,
             right: Math.max(...rects.map((r) => r.right)) + 18,
             bottom: Math.max(...rects.map((r) => r.bottom)) + 16,
           });
         }
-        return boxes;
+        return out;
       })();
       const collapsedSet = new Set(collapsedTags);
       const toggleTag = (tag) => {
@@ -3732,7 +3738,7 @@ window.__ModuleLoader__.load({
               onContextMenu: (event) => {
                 event.preventDefault();
                 event.stopPropagation();
-                setGroupMenu({ tag: box.tag, ids: box.ids, x: event.clientX, y: event.clientY });
+                setGroupMenu({ tag: box.tag, groupId: box.groupId, ids: box.ids, x: event.clientX, y: event.clientY });
               },
             }, [
               h('rect', {
@@ -4072,6 +4078,22 @@ window.__ModuleLoader__.load({
               key: 'collapse',
               label: collapsedSet.has(groupMenu.tag) ? t('menu.expand') : t('menu.collapse'),
               onClick: () => toggleTag(groupMenu.tag),
+            },
+            {
+              key: 'rename',
+              label: t('menu.renameGroup'),
+              onClick: () => {
+                const name = window.prompt(t('menu.renameGroup.prompt'), groupMenu.tag);
+                if (name && typeof onRenameNodeGroup === 'function') onRenameNodeGroup(groupMenu.groupId, name);
+              },
+            },
+            {
+              key: 'delete',
+              label: t('menu.deleteNodeGroup'),
+              danger: true,
+              onClick: () => {
+                if (typeof onDeleteNodeGroup === 'function') onDeleteNodeGroup(groupMenu.groupId);
+              },
             },
             {
               key: 'untag',
@@ -4544,6 +4566,14 @@ window.__ModuleLoader__.load({
       const [selection, setSelection] = useState(() => new Set());
       const [groupPrompt, setGroupPrompt] = useState(false);
       const [showGroups, setShowGroups] = useState(() => readJson('xs-dev-diary:show-groups', true) !== false);
+      const [nodeGroups, setNodeGroups] = useState(() => {
+        const saved = readJson('xs-dev-diary:node-groups', null);
+        return Array.isArray(saved) ? saved : [];
+      });
+      const saveNodeGroups = useCallback((next) => {
+        setNodeGroups(next);
+        writeJson('xs-dev-diary:node-groups', next);
+      }, []);
       const [zoom, setZoom] = useState(() => {
         const saved = Number(readJson('xs-dev-diary:zoom', 1));
         return Number.isFinite(saved) && saved >= 0.5 && saved <= 1.6 ? saved : 1;
@@ -4748,8 +4778,27 @@ window.__ModuleLoader__.load({
         setCustomLabels((prev) => ({ ...prev, [key]: label }));
       }, []);
 
-      const untagGroup = async (tag, ids) => {
-        await Promise.all(ids.map(async (id) => {
+      const GROUP_COLORS = ['#00D1FF', '#FFD400', '#FF4D6D', '#7C4DFF', '#00E38C', '#FF7A00', '#FF8FB1', '#9BE15D'];
+      const createNodeGroup = (name, ids) => {
+        const clean = String(name).trim();
+        if (clean.length === 0 || ids.length === 0) return;
+        const color = GROUP_COLORS[nodeGroups.length % GROUP_COLORS.length];
+        const stripped = nodeGroups
+          .map((group) => ({ ...group, members: group.members.filter((id) => !ids.includes(id)) }))
+          .filter((group) => group.members.length > 0);
+        saveNodeGroups([...stripped, { id: `g-${Date.now()}`, name: clean, color, members: ids }]);
+        notify(t('bulk.group.done2').replace('{n}', String(ids.length)).replace('{tag}', clean));
+      };
+      const renameNodeGroup = (id, name) => {
+        const clean = String(name).trim();
+        if (clean.length === 0) return;
+        saveNodeGroups(nodeGroups.map((group) => (group.id === id ? { ...group, name: clean } : group)));
+      };
+      const deleteNodeGroup = (id) => {
+        saveNodeGroups(nodeGroups.filter((group) => group.id !== id));
+      };
+
+      const untagGroup = async (tag, ids) => {        await Promise.all(ids.map(async (id) => {
           const node = nodes.find((entry) => entry.id === id);
           if (!node) return;
           await postOp({ op: 'update', id, tags: (node.tags || []).filter((item) => item !== tag) });
@@ -4957,6 +5006,9 @@ window.__ModuleLoader__.load({
             selection,
             onSetSelection: (ids) => setSelection(new Set(ids)),
             showGroups,
+            nodeGroups,
+            onRenameNodeGroup: renameNodeGroup,
+            onDeleteNodeGroup: deleteNodeGroup,
             scope,
             groups: kindGroups,
             allEdges: edges,
@@ -4998,6 +5050,9 @@ window.__ModuleLoader__.load({
                 onSetSelection: (ids) => setSelection(new Set(ids)),
                 onUntag: untagGroup,
                 showGroups,
+                nodeGroups,
+                onRenameNodeGroup: renameNodeGroup,
+                onDeleteNodeGroup: deleteNodeGroup,
                 onEnter: enterScope,
                 t,
               }),
@@ -5042,14 +5097,8 @@ window.__ModuleLoader__.load({
             const tag = String(text).trim();
             if (tag.length === 0) return;
             const ids = Array.from(selection);
-            await Promise.all(ids.map(async (id) => {
-              const node = nodes.find((entry) => entry.id === id);
-              if (!node) return;
-              const tags = Array.from(new Set([...(node.tags || []), tag]));
-              await postOp({ op: 'update', id, tags });
-            }));
-            refresh();
-            notify(t('bulk.group.done').replace('{n}', String(ids.length)).replace('{tag}', tag));
+            createNodeGroup(tag, ids);
+            setSelection(new Set());
           },
           onCancel: () => setGroupPrompt(false),
         }) : null,
