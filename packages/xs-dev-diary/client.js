@@ -3102,11 +3102,25 @@ window.__ModuleLoader__.load({
           }
           const drag = dragRef.current;
           if (!drag) return;
+          const dx = event.clientX - drag.startX;
           const dy = event.clientY - drag.startY;
-          if (!drag.moved && Math.abs(dy) < 5) return;
+          if (!drag.moved && Math.abs(dx) + Math.abs(dy) < 6) return;
           drag.moved = true;
-          const next = Math.max(-190, Math.min(230, drag.base + dy));
-          setOffsets((prev) => ({ ...prev, [drag.id]: next }));
+          const host = hostRef.current;
+          const z = Number(zoom) || 1;
+          if (!linkRef.current) linkRef.current = { from: drag.id, x: event.clientX, y: event.clientY };
+          linkRef.current.x = event.clientX;
+          linkRef.current.y = event.clientY;
+          if (host) {
+            const box = host.getBoundingClientRect();
+            setGhost({
+              x: (event.clientX - box.left) / z + host.scrollLeft,
+              y: (event.clientY - box.top) / z + host.scrollTop,
+            });
+          }
+          setLinkFrom({ from: drag.id, x: event.clientX, y: event.clientY });
+          const hover = findTarget(event, drag.id);
+          setLinkHover(hover && hover !== drag.id ? hover : null);
         };
 
         const onUp = (event) => {
@@ -3259,7 +3273,12 @@ window.__ModuleLoader__.load({
               if (event.button !== 0) return;
               if (event.target.closest('.xsdd-haxis-tail')) return;
               setDraggingId(node.id);
-              dragRef.current = { id: node.id, startY: event.clientY, base: offset, moved: false };
+              dragRef.current = {
+                id: node.id,
+                startX: event.clientX,
+                startY: event.clientY,
+                moved: false,
+              };
             },
             onContextMenu: (event) => {
               event.preventDefault();
