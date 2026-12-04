@@ -3044,6 +3044,7 @@ window.__ModuleLoader__.load({
       const [linkStart, setLinkStart] = useState(null);
       const [draggingId, setDraggingId] = useState(null);
       const [cardMenu, setCardMenu] = useState(null);
+      const [hoverEdge, setHoverEdge] = useState(null);
       const [linkMode, setLinkMode] = useState(false);
       const [linkAnchor, setLinkAnchor] = useState(null);
       const suppressClickRef = useRef(false);
@@ -3254,49 +3255,37 @@ window.__ModuleLoader__.load({
             const d = `M ${ax} ${ay} C ${ax} ${lift} ${bx} ${lift} ${bx} ${by}`;
             return h('g', { key: edge.id }, [
               h('path', {
-                key: 'line',
+                key: 'hit',
                 d,
                 fill: 'none',
-                stroke: '#FFD400',
-                strokeWidth: 2.6,
-                opacity: 0.95,
-                strokeDasharray: '7 6',
-                strokeLinecap: 'round',
-                style: {
-                  pointerEvents: 'stroke',
-                  cursor: 'pointer',
-                  filter: 'drop-shadow(0 0 5px rgba(255,212,0,.75))',
-                },
+                stroke: 'transparent',
+                strokeWidth: 22,
+                style: { pointerEvents: 'stroke', cursor: 'pointer' },
+                onPointerEnter: () => setHoverEdge(edge.id),
+                onPointerLeave: () => setHoverEdge((current) => (current === edge.id ? null : current)),
                 onContextMenu: (event) => {
                   event.preventDefault();
                   event.stopPropagation();
                   setLineMenu({ kind: 'edge', id: edge.id, x: event.clientX, y: event.clientY });
                 },
               }),
-              h('g', {
-                key: 'del',
-                transform: `translate(${(ax + bx) / 2}, ${(ay + by) / 2 - 8})`,
-                style: { cursor: 'pointer' },
-                onClick: (event) => {
-                  event.stopPropagation();
-                  if (typeof onRemoveLink === 'function') onRemoveLink(edge.id);
+              h('path', {
+                key: 'line',
+                d,
+                fill: 'none',
+                stroke: '#FFD400',
+                strokeWidth: hoverEdge === edge.id ? 4.2 : 2.6,
+                opacity: hoverEdge === edge.id ? 1 : 0.85,
+                strokeDasharray: '7 6',
+                strokeLinecap: 'round',
+                style: {
+                  pointerEvents: 'none',
+                  filter: hoverEdge === edge.id
+                    ? 'drop-shadow(0 0 8px rgba(255,212,0,.95))'
+                    : 'drop-shadow(0 0 4px rgba(255,212,0,.55))',
+                  transition: 'stroke-width .14s ease, opacity .14s ease',
                 },
-              }, [
-                h('circle', {
-                  key: 'c',
-                  r: 9,
-                  fill: '#101014',
-                  stroke: '#FFD400',
-                  strokeWidth: 1.8,
-                  opacity: 0.92,
-                }),
-                h('text', {
-                  key: 't',
-                  y: 4,
-                  textAnchor: 'middle',
-                  style: { fontSize: '12px', fontWeight: 800, fill: '#FFD400' },
-                }, '×'),
-              ]),
+              }),
             ]);
           })),
         ghost !== null && linkFrom !== null && linkStart !== null ? (() => {
