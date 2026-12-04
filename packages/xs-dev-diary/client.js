@@ -3189,6 +3189,15 @@ window.__ModuleLoader__.load({
             },
           }, linkMode ? t('link.mode.on') : t('link.mode.off')),
           linkAnchor !== null ? h('span', { key: 'hint', className: 'xsdd-timeline-hint' }, t('link.mode.pick')) : null,
+          linkAnchor !== null ? h('button', {
+            key: 'cancel',
+            type: 'button',
+            className: 'xsdd-linkmode',
+            onClick: () => {
+              setLinkMode(false);
+              setLinkAnchor(null);
+            },
+          }, t('editor.cancel')) : null,
         ]),
         h('div', {
           key: 'canvas',
@@ -3348,27 +3357,15 @@ window.__ModuleLoader__.load({
                 key: 'tail',
                 type: 'button',
                 className: 'xsdd-haxis-tail',
-                title: t('edge.branch'),
+                title: t('menu.linkFrom'),
                 onPointerDown: (event) => {
                   event.stopPropagation();
                 },
                 onClick: (event) => {
                   event.stopPropagation();
                   event.preventDefault();
-                  const rect = event.currentTarget.getBoundingClientRect();
-                  const host = hostRef.current;
-                  let start = null;
-                  if (host) {
-                    const box = host.getBoundingClientRect();
-                    const z = Number(zoom) || 1;
-                    start = {
-                      x: (rect.left + rect.width / 2 - box.left) / z + host.scrollLeft,
-                      y: (rect.top + rect.height / 2 - box.top) / z + host.scrollTop,
-                    };
-                  }
-                  linkRef.current = { from: node.id, x: rect.left, y: rect.top };
-                  setLinkFrom({ from: node.id, x: rect.left, y: rect.top });
-                  setGhost(start);
+                  setLinkMode(true);
+                  setLinkAnchor(node.id);
                 },
               }, '＋'),
             ]),
