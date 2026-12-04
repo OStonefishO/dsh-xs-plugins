@@ -3415,6 +3415,41 @@ window.__ModuleLoader__.load({
       const xOf = (index) => PAD + index * (ITEM_W + ITEM_GAP) + ITEM_W / 2;
       const contentWidth = PAD * 2 + ordered.length * ITEM_W + Math.max(0, ordered.length - 1) * ITEM_GAP;
 
+      const TAG_COLORS = ['#00D1FF', '#FFD400', '#FF4D6D', '#7C4DFF', '#00E38C', '#FF7A00', '#FF8FB1', '#9BE15D'];
+      const tagBoxes = (() => {
+        const map = new Map();
+        for (const node of ordered) {
+          for (const tag of node.tags || []) {
+            if (!map.has(tag)) map.set(tag, []);
+            map.get(tag).push(node);
+          }
+        }
+        const boxes = [];
+        let colorIndex = 0;
+        for (const [tag, list] of map.entries()) {
+          if (list.length < 2) continue;
+          const rects = list.map((node) => {
+            const index = indexOf.get(node.id);
+            if (index === undefined) return null;
+            const off = offsetOf(node.id);
+            const cx = xOf(index) + off.x;
+            const top = AXIS_Y + 34 + off.y;
+            return { left: cx - 134, top, right: cx + 134, bottom: top + 150 };
+          }).filter(Boolean);
+          if (rects.length < 2) continue;
+          boxes.push({
+            tag,
+            color: TAG_COLORS[colorIndex % TAG_COLORS.length],
+            left: Math.min(...rects.map((r) => r.left)) - 18,
+            top: Math.min(...rects.map((r) => r.top)) - 30,
+            right: Math.max(...rects.map((r) => r.right)) + 18,
+            bottom: Math.max(...rects.map((r) => r.bottom)) + 16,
+          });
+          colorIndex += 1;
+        }
+        return boxes;
+      })();
+
       return h('div', { className: 'xsdd-timeline' }, [
         h('div', { key: 'bar', className: 'xsdd-timeline-bar' }, [
           h('button', {
@@ -3474,6 +3509,33 @@ window.__ModuleLoader__.load({
           className: 'xsdd-haxis-line',
           style: { width: `${contentWidth + 3200}px`, right: 'auto' },
         }),
+        h('svg', {
+          key: 'tagboxes',
+          className: 'xsdd-axis-edges',
+          width: contentWidth,
+          height: 560,
+          style: { pointerEvents: 'none' },
+        }, tagBoxes.map((box) => h('g', { key: `tag-${box.tag}` }, [
+          h('rect', {
+            key: 'box',
+            x: box.left,
+            y: box.top,
+            width: box.right - box.left,
+            height: box.bottom - box.top,
+            rx: 18,
+            fill: 'none',
+            stroke: box.color,
+            strokeWidth: 1.8,
+            strokeDasharray: '9 7',
+            opacity: 0.72,
+          }),
+          h('text', {
+            key: 'label',
+            x: box.left + 6,
+            y: box.top - 8,
+            style: { fontSize: '10px', fontWeight: 800, fill: box.color },
+          }, box.tag),
+        ]))),
         h('svg', {
           key: 'edges',
           className: 'xsdd-axis-edges',
