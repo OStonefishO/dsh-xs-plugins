@@ -128,6 +128,11 @@ window.__ModuleLoader__.load({
       'bulk.group.hint': '给选中的节点打上同一个标签',
       'bulk.group.heading': '给 {n} 个节点打标签',
       'bulk.group.done': '已给 {n} 个节点打上「{tag}」',
+      'bulk.untag.done': '已取消编组「{tag}」',
+      'menu.selectGroup': '选中整组',
+      'menu.collapse': '折叠这一组',
+      'menu.expand': '展开这一组',
+      'menu.untag': '取消编组（移除标签）',
       'link.mode.off': '连线模式：关',
       'link.mode.on': '连线模式：开',
       'link.mode.pick': '点第二张卡片建立连线',
@@ -266,6 +271,11 @@ window.__ModuleLoader__.load({
       'bulk.group.hint': 'Tag every selected node',
       'bulk.group.heading': 'Tag {n} nodes',
       'bulk.group.done': 'Tagged {n} nodes with "{tag}"',
+      'bulk.untag.done': 'Ungrouped "{tag}"',
+      'menu.selectGroup': 'Select whole group',
+      'menu.collapse': 'Collapse group',
+      'menu.expand': 'Expand group',
+      'menu.untag': 'Ungroup (remove tag)',
       'link.mode.off': 'Link mode: off',
       'link.mode.on': 'Link mode: on',
       'link.mode.pick': 'Click a second card to link',
@@ -3210,7 +3220,7 @@ window.__ModuleLoader__.load({
     }
 
     function TimelineView(props) {
-      const { nodes, edges, zoom, selectedId, onSelect, onLink, onRemoveLink, t, scope, kindGroups, onEnter, selection, onToggleSelect, onSetSelection, onDeleteGroup } = props;
+      const { nodes, edges, zoom, selectedId, onSelect, onLink, onRemoveLink, t, scope, kindGroups, onEnter, selection, onToggleSelect, onSetSelection, onDeleteGroup, onUntag } = props;
       const [offsets, setOffsets] = useState(() => {
         const saved = readJson('xs-dev-diary:axis-offsets', null);
         return saved && typeof saved === 'object' ? saved : {};
@@ -3416,6 +3426,11 @@ window.__ModuleLoader__.load({
       const contentWidth = PAD * 2 + ordered.length * ITEM_W + Math.max(0, ordered.length - 1) * ITEM_GAP;
 
       const TAG_COLORS = ['#00D1FF', '#FFD400', '#FF4D6D', '#7C4DFF', '#00E38C', '#FF7A00', '#FF8FB1', '#9BE15D'];
+      const [collapsedTags, setCollapsedTags] = useState(() => {
+        const saved = readJson('xs-dev-diary:tag-collapsed', null);
+        return Array.isArray(saved) ? saved : [];
+      });
+      const [groupMenu, setGroupMenu] = useState(null);
       const tagBoxes = (() => {
         const map = new Map();
         for (const node of ordered) {
@@ -3425,7 +3440,6 @@ window.__ModuleLoader__.load({
           }
         }
         const boxes = [];
-        let colorIndex = 0;
         for (const [tag, list] of map.entries()) {
           if (list.length < 2) continue;
           const rects = list.map((node) => {
@@ -3437,18 +3451,29 @@ window.__ModuleLoader__.load({
             return { left: cx - 134, top, right: cx + 134, bottom: top + 150 };
           }).filter(Boolean);
           if (rects.length < 2) continue;
+          let hash = 0;
+          for (let i = 0; i < tag.length; i += 1) hash = (hash * 31 + tag.charCodeAt(i)) % 997;
           boxes.push({
             tag,
-            color: TAG_COLORS[colorIndex % TAG_COLORS.length],
+            count: list.length,
+            ids: list.map((node) => node.id),
+            color: TAG_COLORS[hash % TAG_COLORS.length],
             left: Math.min(...rects.map((r) => r.left)) - 18,
-            top: Math.min(...rects.map((r) => r.top)) - 30,
+            top: Math.min(...rects.map((r) => r.top)) - 34,
             right: Math.max(...rects.map((r) => r.right)) + 18,
             bottom: Math.max(...rects.map((r) => r.bottom)) + 16,
           });
-          colorIndex += 1;
         }
         return boxes;
       })();
+      const collapsedSet = new Set(collapsedTags);
+      const toggleTag = (tag) => {
+        setCollapsedTags((prev) => {
+          const next = prev.includes(tag) ? prev.filter((item) => item !== tag) : [...prev, tag];
+          writeJson('xs-dev-diary:tag-collapsed', next);
+          return next;
+        });
+      };
 
       return h('div', { className: 'xsdd-timeline' }, [
         h('div', { key: 'bar', className: 'xsdd-timeline-bar' }, [
@@ -3515,27 +3540,68 @@ window.__ModuleLoader__.load({
           width: contentWidth,
           height: 560,
           style: { pointerEvents: 'none' },
-        }, tagBoxes.map((box) => h('g', { key: `tag-${box.tag}` }, [
-          h('rect', {
-            key: 'box',
-            x: box.left,
-            y: box.top,
-            width: box.right - box.left,
-            height: box.bottom - box.top,
-            rx: 18,
-            fill: 'none',
-            stroke: box.color,
-            strokeWidth: 1.8,
-            strokeDasharray: '9 7',
-            opacity: 0.72,
-          }),
-          h('text', {
-            key: 'label',
-            x: box.left + 6,
-            y: box.top - 8,
-            style: { fontSize: '10px', fontWeight: 800, fill: box.color },
-          }, box.tag),
-        ]))),
+        }, tagBoxes.map((box) => {
+          const collapsed = collapsedSet.has(box.tag);
+          const labelW = Math.min(220, 44 + box.tag.length * 9 + String(box.count).length * 7);
+          return h('g', { key: `tag-${box.tag}` }, [
+            h('rect', {
+              key: 'box',
+              x: box.left,
+              y: box.top,
+              width: box.right - box.left,
+              height: box.bottom - box.top,
+              rx: 20,
+              fill: collapsed ? 'transparent' : box.color,
+              fillOpacity: collapsed ? 0 : 0.035,
+              stroke: box.color,
+              strokeWidth: collapsed ? 2.2 : 1.8,
+              strokeDasharray: collapsed ? 'none' : '9 7',
+              opacity: collapsed ? 0.95 : 0.75,
+            }),
+            h('g', {
+              key: 'head',
+              transform: `translate(${box.left}, ${box.top - 26})`,
+              style: { pointerEvents: 'auto', cursor: 'pointer' },
+              onClick: (event) => {
+                event.stopPropagation();
+                if (typeof onSetSelection === 'function') onSetSelection(box.ids);
+              },
+              onDoubleClick: (event) => {
+                event.stopPropagation();
+                toggleTag(box.tag);
+              },
+              onContextMenu: (event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                setGroupMenu({ tag: box.tag, ids: box.ids, x: event.clientX, y: event.clientY });
+              },
+            }, [
+              h('rect', {
+                key: 'chip',
+                x: 0,
+                y: 0,
+                width: labelW,
+                height: 24,
+                rx: 12,
+                fill: box.color,
+                stroke: '#101014',
+                strokeWidth: 1.6,
+              }),
+              h('text', {
+                key: 'arrow',
+                x: 11,
+                y: 16,
+                style: { fontSize: '10px', fontWeight: 800, fill: '#101014' },
+              }, collapsed ? '▸' : '▾'),
+              h('text', {
+                key: 'name',
+                x: 24,
+                y: 16,
+                style: { fontSize: '10.5px', fontWeight: 800, fill: '#101014' },
+              }, `${String(box.tag).slice(0, 12)} · ${box.count}`),
+            ]),
+          ]);
+        })),
         h('svg', {
           key: 'edges',
           className: 'xsdd-axis-edges',
@@ -3695,7 +3761,13 @@ window.__ModuleLoader__.load({
               'data-anchor': linkAnchor === node.id ? 'true' : 'false',
               'data-dragging': draggingId === node.id ? 'true' : 'false',
               'data-picked': selection && selection.has(node.id) ? 'true' : 'false',
-              style: { '--ox': `${off.x}px`, '--oy': `${off.y}px` },
+              style: {
+                '--ox': `${off.x}px`,
+                '--oy': `${off.y}px`,
+                ...((node.tags || []).some((tag) => collapsedSet.has(tag))
+                  ? { opacity: 0.1, pointerEvents: 'none' }
+                  : {}),
+              },
               onPointerDown: (event) => {
                 if (event.button !== 0) return;
                 setDraggingId(node.id);
@@ -3822,6 +3894,35 @@ window.__ModuleLoader__.load({
             },
           ],
           onClose: () => setCardMenu(null),
+        }) : null,
+        groupMenu !== null ? h(MiniMenu, {
+          key: 'group-menu',
+          x: groupMenu.x,
+          y: groupMenu.y,
+          title: `${groupMenu.tag} · ${groupMenu.ids.length}`,
+          items: [
+            {
+              key: 'pick',
+              label: t('menu.selectGroup'),
+              onClick: () => {
+                if (typeof onSetSelection === 'function') onSetSelection(groupMenu.ids);
+              },
+            },
+            {
+              key: 'collapse',
+              label: collapsedSet.has(groupMenu.tag) ? t('menu.expand') : t('menu.collapse'),
+              onClick: () => toggleTag(groupMenu.tag),
+            },
+            {
+              key: 'untag',
+              label: t('menu.untag'),
+              danger: true,
+              onClick: () => {
+                if (typeof onUntag === 'function') onUntag(groupMenu.tag, groupMenu.ids);
+              },
+            },
+          ],
+          onClose: () => setGroupMenu(null),
         }) : null,
         lineMenu !== null ? h(MiniMenu, {
           key: 'line-menu',
@@ -4485,8 +4586,17 @@ window.__ModuleLoader__.load({
         setCustomLabels((prev) => ({ ...prev, [key]: label }));
       }, []);
 
-      const deleteGroup = async (group) => {
-        const ids = (group && Array.isArray(group.nodes) ? group.nodes : []).map((entry) => entry.id);
+      const untagGroup = async (tag, ids) => {
+        await Promise.all(ids.map(async (id) => {
+          const node = nodes.find((entry) => entry.id === id);
+          if (!node) return;
+          await postOp({ op: 'update', id, tags: (node.tags || []).filter((item) => item !== tag) });
+        }));
+        refresh();
+        notify(t('bulk.untag.done').replace('{tag}', tag));
+      };
+
+      const deleteGroup = async (group) => {        const ids = (group && Array.isArray(group.nodes) ? group.nodes : []).map((entry) => entry.id);
         if (ids.length === 0) return;
         await Promise.all(ids.map((id) => postOp({ op: 'remove', id })));
         refresh();
@@ -4709,6 +4819,7 @@ window.__ModuleLoader__.load({
                   return next;
                 }),
                 onSetSelection: (ids) => setSelection(new Set(ids)),
+                onUntag: untagGroup,
                 onEnter: enterScope,
                 t,
               }),
