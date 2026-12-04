@@ -3116,11 +3116,17 @@ window.__ModuleLoader__.load({
           }
           const drag = dragRef.current;
           if (!drag) return;
+          const dx = event.clientX - drag.startX;
           const dy = event.clientY - drag.startY;
-          if (!drag.moved && Math.abs(dy) < 5) return;
+          if (!drag.moved && Math.abs(dx) + Math.abs(dy) < 5) return;
           drag.moved = true;
-          const next = Math.max(-250, Math.min(250, drag.base + dy));
-          setOffsets((prev) => ({ ...prev, [drag.id]: next }));
+          setOffsets((prev) => ({
+            ...prev,
+            [drag.id]: {
+              x: Math.max(-160, Math.min(160, drag.base.x + dx)),
+              y: Math.max(-240, Math.min(240, drag.base.y + dy)),
+            },
+          }));
         };
 
         const onUp = (event) => {
@@ -3166,6 +3172,16 @@ window.__ModuleLoader__.load({
 
       const ordered = nodes.slice().sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
       const byId = new Map(ordered.map((node) => [node.id, node]));
+
+      const offsetOf = (id) => {
+        const raw = offsets[id];
+        if (typeof raw === 'number') return { x: 0, y: raw };
+        if (raw && typeof raw === 'object') {
+          return { x: Number(raw.x) || 0, y: Number(raw.y) || 0 };
+        }
+        return { x: 0, y: 0 };
+      };
+      const CARD_H = 150;
 
       const indexOf = new Map(ordered.map((node, index) => [node.id, index]));
       const ITEM_W = 268;
@@ -3224,10 +3240,12 @@ window.__ModuleLoader__.load({
         }, (edges ?? [])
           .filter((edge) => indexOf.has(edge.from) && indexOf.has(edge.to))
           .map((edge) => {
-            const ax = xOf(indexOf.get(edge.from));
-            const bx = xOf(indexOf.get(edge.to));
-            const ay = AXIS_Y + 34 + (Number(offsets[edge.from]) || 0);
-            const by = AXIS_Y + 34 + (Number(offsets[edge.to]) || 0);
+            const fromOff = offsetOf(edge.from);
+            const toOff = offsetOf(edge.to);
+            const ax = xOf(indexOf.get(edge.from)) + fromOff.x;
+            const bx = xOf(indexOf.get(edge.to)) + toOff.x;
+            const ay = AXIS_Y + 34 + fromOff.y;
+            const by = AXIS_Y + 34 + toOff.y;
             const lift = Math.min(ay, by) - 56;
             const d = `M ${ax} ${ay} C ${ax} ${lift} ${bx} ${lift} ${bx} ${by}`;
             return h('path', {
@@ -3254,8 +3272,8 @@ window.__ModuleLoader__.load({
         ghost !== null && linkFrom !== null ? (() => {
           const index = indexOf.get(linkFrom.from);
           if (index === undefined) return null;
-          const startX = xOf(index);
-          const startY = AXIS_Y + 34 + (Number(offsets[linkFrom.from]) || 0) + 120;
+          const startX = xOf(index) + offsetOf(linkFrom.from).x;
+          const startY = AXIS_Y + 34 + offsetOf(linkFrom.from).y + 120;
           return h('g', { key: 'ghost' }, [
             h('circle', {
               key: 'from',
@@ -3288,6 +3306,7 @@ window.__ModuleLoader__.load({
         })() : null,
         ...ordered.map((node) => {
           const offset = Number(offsets[node.id]) || 0;
+          const off = offsetOf(node.id);
           return h('div', {
             key: node.id,
             className: 'xsdd-haxis-item xsdd-haxis-item--center',
@@ -3305,7 +3324,7 @@ window.__ModuleLoader__.load({
                 id: node.id,
                 startX: event.clientX,
                 startY: event.clientY,
-                base: offset,
+                base: off,
                 moved: false,
               };
             },
@@ -3334,6 +3353,7 @@ window.__ModuleLoader__.load({
             h('span', {
               key: 'dot',
               className: 'xsdd-haxis-dot',
+              style: { left: `calc(50% + ${off.x}px)` },
               onContextMenu: (event) => {
                 event.preventDefault();
                 event.stopPropagation();
@@ -3343,7 +3363,14 @@ window.__ModuleLoader__.load({
             h('span', {
               key: 'stem',
               className: 'xsdd-haxis-stem',
-              style: detached.includes(node.id) ? { display: 'none' } : undefined,
+              style: detached.includes(node.id)
+                ? { display: 'none' }
+                : {
+                  left: `calc(50% + ${off.x}px)`,
+                  ...(off.y > 0
+                    ? { top: '260px', height: `${Math.max(0, off.y)}px` }
+                    : { top: `${260 + off.y + CARD_H}px`, height: `${Math.max(0, -off.y - CARD_H)}px` }),
+                },
               onContextMenu: (event) => {
                 event.preventDefault();
                 event.stopPropagation();
@@ -3354,7 +3381,7 @@ window.__ModuleLoader__.load({
               key: 'card',
               className: 'xsdd-haxis-card xsdd-haxis-card--float',
               'data-card-id': node.id,
-              style: { transform: `translateY(${offset}px)` },
+              style: { transform: `translate(${off.x}px, ${off.y}px)` },
             }, [
               h('span', { key: 'time', className: 'xsdd-haxis-time' }, relativeTime(node.createdAt, t)),
               h('span', { key: 'title', className: 'xsdd-haxis-title' }, node.title),
