@@ -539,7 +539,7 @@ window.__ModuleLoader__.load({
       '.xsdd-haxis-stem{position:absolute;left:50%;top:-28px;width:2px;height:28px;margin-left:-1px;background:var(--tone);opacity:.55;}',
       '.xsdd-haxis-card{display:flex;flex-direction:column;gap:7px;padding:13px 15px;border-radius:18px;border:2.5px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1);box-shadow:4px 4px 0 var(--xsdd-ink);transition:transform .16s cubic-bezier(.34,1.56,.64,1),box-shadow .16s ease,border-color .16s ease;}',
       '.xsdd-haxis-item:hover .xsdd-haxis-card{border-color:#FFD400;box-shadow:6px 6px 0 var(--xsdd-ink);}',
-      '.xsdd-haxis-item[data-active="true"] .xsdd-haxis-card{border-color:#FFD400;}',
+      '.xsdd-haxis-card[data-active="true"]{border-color:#FFD400;}',
       '.xsdd-haxis-time{font-size:10px;font-weight:700;color:var(--dsw-alias-label-secondary);}',
       '.xsdd-haxis-title{font-size:12.5px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}',
       '.xsdd-haxis-body{font-size:11px;line-height:1.5;color:var(--dsw-alias-label-secondary);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;}',
@@ -560,10 +560,10 @@ window.__ModuleLoader__.load({
       '.xsdd-haxis-item--center .xsdd-haxis-stem{top:260px;height:30px;}',
       '.xsdd-haxis-card--float{position:relative;transform:translate(var(--ox,0px),var(--oy,0px));transition:transform .16s cubic-bezier(.34,1.56,.64,1),border-color .16s ease,box-shadow .16s ease;}',
       '.xsdd-haxis-item[data-hover="true"] .xsdd-haxis-card--float{transform:translate(var(--ox,0px),var(--oy,0px)) scale(1.06);}',
-      '.xsdd-haxis-item[data-hover="true"] .xsdd-haxis-card{border-color:#FFD400;box-shadow:0 0 0 3px rgba(255,212,0,.3),6px 6px 0 var(--xsdd-ink);}',
-      '.xsdd-haxis-item[data-anchor="true"] .xsdd-haxis-card{border-color:#FFD400;box-shadow:0 0 0 4px rgba(255,212,0,.45),6px 6px 0 var(--xsdd-ink);animation:xsdd-anchor-pulse 1.2s ease-in-out infinite;}',
+      '.xsdd-haxis-card[data-hover="true"]{border-color:#FFD400;box-shadow:0 0 0 3px rgba(255,212,0,.3),6px 6px 0 var(--xsdd-ink);transform:translate(var(--ox,0px),var(--oy,0px)) scale(1.06);}',
+      '.xsdd-haxis-card[data-anchor="true"]{border-color:#FFD400;box-shadow:0 0 0 4px rgba(255,212,0,.45),6px 6px 0 var(--xsdd-ink);animation:xsdd-anchor-pulse 1.2s ease-in-out infinite;}',
       '@keyframes xsdd-anchor-pulse{0%,100%{box-shadow:0 0 0 4px rgba(255,212,0,.45),6px 6px 0 var(--xsdd-ink);}50%{box-shadow:0 0 0 9px rgba(255,212,0,.16),6px 6px 0 var(--xsdd-ink);}}',
-      '.xsdd-haxis-item[data-dragging="true"]{opacity:.9;}',
+      '.xsdd-haxis-card[data-dragging="true"]{opacity:.92;}',
       '.xsdd-haxis-tail{position:absolute;left:50%;bottom:-13px;margin-left:-12px;width:24px;height:24px;border-radius:50%;border:2px solid var(--xsdd-ink);background:var(--tone);color:#101014;font:inherit;font-size:15px;font-weight:800;line-height:1;cursor:crosshair;padding:0;opacity:0;pointer-events:none;transition:opacity .14s ease;}',
       '.xsdd-haxis-card:hover .xsdd-haxis-tail{opacity:1;pointer-events:auto;}',
       '.xsdd-zoombox{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);z-index:6;display:flex;flex-direction:row;gap:6px;align-items:center;padding:4px 6px;border-radius:999px;border:1.5px solid var(--xsdd-ink);background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 88%,transparent);backdrop-filter:blur(6px);box-shadow:3px 3px 0 var(--xsdd-ink);}',
@@ -3330,45 +3330,7 @@ window.__ModuleLoader__.load({
           return h('div', {
             key: node.id,
             className: 'xsdd-haxis-item xsdd-haxis-item--center',
-            'data-node-id': node.id,
-            'data-active': node.id === selectedId ? 'true' : 'false',
-            'data-hover': linkHover === node.id ? 'true' : 'false',
-            'data-anchor': linkAnchor === node.id ? 'true' : 'false',
-            'data-dragging': draggingId === node.id ? 'true' : 'false',
             style: { '--tone': kindColor(node.kind) },
-            onPointerDown: (event) => {
-              if (event.button !== 0) return;
-              if (event.target.closest('.xsdd-haxis-tail')) return;
-              setDraggingId(node.id);
-              dragRef.current = {
-                id: node.id,
-                startX: event.clientX,
-                startY: event.clientY,
-                base: off,
-                moved: false,
-              };
-            },
-            onContextMenu: (event) => {
-              event.preventDefault();
-              event.stopPropagation();
-              setCardMenu({ id: node.id, x: event.clientX, y: event.clientY });
-            },
-            onClick: (event) => {
-              if (suppressClickRef.current) {
-                suppressClickRef.current = false;
-                return;
-              }
-              if (!linkMode) return;
-              event.stopPropagation();
-              if (linkAnchor === null) {
-                setLinkAnchor(node.id);
-                return;
-              }
-              if (linkAnchor !== node.id) {
-                setPick({ from: linkAnchor, to: node.id, x: event.clientX, y: event.clientY });
-                setLinkAnchor(null);
-              }
-            },
           }, [
             h('span', {
               key: 'dot',
@@ -3401,7 +3363,44 @@ window.__ModuleLoader__.load({
               key: 'card',
               className: 'xsdd-haxis-card xsdd-haxis-card--float',
               'data-card-id': node.id,
+              'data-node-id': node.id,
+              'data-active': node.id === selectedId ? 'true' : 'false',
+              'data-hover': linkHover === node.id ? 'true' : 'false',
+              'data-anchor': linkAnchor === node.id ? 'true' : 'false',
+              'data-dragging': draggingId === node.id ? 'true' : 'false',
               style: { '--ox': `${off.x}px`, '--oy': `${off.y}px` },
+              onPointerDown: (event) => {
+                if (event.button !== 0) return;
+                setDraggingId(node.id);
+                dragRef.current = {
+                  id: node.id,
+                  startX: event.clientX,
+                  startY: event.clientY,
+                  base: off,
+                  moved: false,
+                };
+              },
+              onContextMenu: (event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                setCardMenu({ id: node.id, x: event.clientX, y: event.clientY });
+              },
+              onClick: (event) => {
+                if (suppressClickRef.current) {
+                  suppressClickRef.current = false;
+                  return;
+                }
+                if (!linkMode) return;
+                event.stopPropagation();
+                if (linkAnchor === null) {
+                  setLinkAnchor(node.id);
+                  return;
+                }
+                if (linkAnchor !== node.id) {
+                  setPick({ from: linkAnchor, to: node.id, x: event.clientX, y: event.clientY });
+                  setLinkAnchor(null);
+                }
+              },
             }, [
               h('span', { key: 'time', className: 'xsdd-haxis-time' }, relativeTime(node.createdAt, t)),
               h('span', { key: 'title', className: 'xsdd-haxis-title' }, node.title),
