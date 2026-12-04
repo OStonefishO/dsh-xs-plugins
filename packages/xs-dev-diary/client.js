@@ -3125,7 +3125,7 @@ window.__ModuleLoader__.load({
     }
 
     function TimelineView(props) {
-      const { nodes, edges, zoom, selectedId, onSelect, onLink, onRemoveLink, t, scope, kindGroups, onEnter, selection, onToggleSelect, onDeleteGroup } = props;
+      const { nodes, edges, zoom, selectedId, onSelect, onLink, onRemoveLink, t, scope, kindGroups, onEnter, selection, onToggleSelect, onSetSelection, onDeleteGroup } = props;
       const [offsets, setOffsets] = useState(() => {
         const saved = readJson('xs-dev-diary:axis-offsets', null);
         return saved && typeof saved === 'object' ? saved : {};
@@ -3258,8 +3258,10 @@ window.__ModuleLoader__.load({
                   }
                 }
               }
-              if (hits.length > 0 && typeof onToggleSelect === 'function') {
-                for (const id of hits) onToggleSelect(id);
+              if (hits.length > 0) {
+                if (typeof onSetSelection === 'function') onSetSelection(hits);
+              } else if (typeof onSetSelection === 'function') {
+                onSetSelection([]);
               }
             }
             event.preventDefault();
@@ -4553,6 +4555,7 @@ window.__ModuleLoader__.load({
                   else next.add(id);
                   return next;
                 }),
+                onSetSelection: (ids) => setSelection(new Set(ids)),
                 onEnter: enterScope,
                 t,
               }),
