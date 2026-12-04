@@ -133,6 +133,9 @@ window.__ModuleLoader__.load({
       'menu.collapse': '折叠这一组',
       'menu.expand': '展开这一组',
       'menu.untag': '取消编组（移除标签）',
+      'menu.linkGroup': '连接到其他组…（再点那个圈）',
+      'menu.cancelLink': '取消连接',
+      'menu.cutGroupLink': '断开与「{tag}」的连接',
       'link.mode.off': '连线模式：关',
       'link.mode.on': '连线模式：开',
       'link.mode.pick': '点第二张卡片建立连线',
@@ -276,6 +279,9 @@ window.__ModuleLoader__.load({
       'menu.collapse': 'Collapse group',
       'menu.expand': 'Expand group',
       'menu.untag': 'Ungroup (remove tag)',
+      'menu.linkGroup': 'Link to another group… (click its ring)',
+      'menu.cancelLink': 'Cancel linking',
+      'menu.cutGroupLink': 'Cut link to "{tag}"',
       'link.mode.off': 'Link mode: off',
       'link.mode.on': 'Link mode: on',
       'link.mode.pick': 'Click a second card to link',
@@ -1137,6 +1143,16 @@ window.__ModuleLoader__.load({
       const [armed, setArmed] = useState(null);
       const [marquee, setMarquee] = useState(null);
       const marqueeRef = useRef(null);
+      const [tagLinks, setTagLinks] = useState(() => {
+        const saved = readJson('xs-dev-diary:tag-links', null);
+        return Array.isArray(saved) ? saved : [];
+      });
+      const [tagAnchor, setTagAnchor] = useState(null);
+      const [tagMenu, setTagMenu] = useState(null);
+      const saveTagLinks = useCallback((next) => {
+        setTagLinks(next);
+        writeJson('xs-dev-diary:tag-links', next);
+      }, []);
       const pointerRef = useRef({ x: 0, y: 0 });
 
       const toWorld = useCallback((event) => {
@@ -1501,18 +1517,70 @@ window.__ModuleLoader__.load({
                 fill: group.color,
                 fillOpacity: 0.05,
                 stroke: group.color,
-                strokeWidth: 2.2,
+                strokeWidth: tagAnchor === group.tag ? 4 : 2.2,
                 strokeDasharray: '11 10',
-                style: { filter: `drop-shadow(0 0 8px ${group.color}90)` },
+                style: {
+                  pointerEvents: 'stroke',
+                  cursor: 'pointer',
+                  filter: `drop-shadow(0 0 8px ${group.color}90)`,
+                },
+                onClick: (event) => {
+                  if (tagAnchor === null || tagAnchor === group.tag) return;
+                  event.stopPropagation();
+                  const exists = tagLinks.some((link) => (link.from === tagAnchor && link.to === group.tag) || (link.from === group.tag && link.to === tagAnchor));
+                  if (!exists) {
+                    saveTagLinks([...tagLinks, { id: `tl-${Date.now()}`, from: tagAnchor, to: group.tag }]);
+                  }
+                  setTagAnchor(null);
+                },
+                onContextMenu: (event) => {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  setTagMenu({ tag: group.tag, x: event.clientX, y: event.clientY });
+                },
               }),
               h('text', {
                 key: 'label',
                 x: group.cx,
                 y: group.cy - group.ry - 12,
                 textAnchor: 'middle',
-                style: { fontSize: '13px', fontWeight: 800, fill: group.color },
-              }, `${String(group.tag).slice(0, 14)} · ${group.count}`),
+                style: { fontSize: '13px', fontWeight: 800, fill: group.color, pointerEvents: 'none' },
+              }, `${String(group.tag).slice(0, 14)} · ${group.count}${tagAnchor === group.tag ? ' ←' : ''}`),
             ]))),
+            h('g', { key: 'taglinks' }, tagLinks.map((link) => {
+              const a = tagGroups.find((group) => group.tag === link.from);
+              const b = tagGroups.find((group) => group.tag === link.to);
+              if (!a || !b) return null;
+              return h('g', { key: link.id }, [
+                h('line', {
+                  key: 'hit',
+                  x1: a.cx,
+                  y1: a.cy,
+                  x2: b.cx,
+                  y2: b.cy,
+                  stroke: 'transparent',
+                  strokeWidth: 20,
+                  style: { pointerEvents: 'stroke', cursor: 'pointer' },
+                  onContextMenu: (event) => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    saveTagLinks(tagLinks.filter((item) => item.id !== link.id));
+                  },
+                }),
+                h('line', {
+                  key: 'line',
+                  x1: a.cx,
+                  y1: a.cy,
+                  x2: b.cx,
+                  y2: b.cy,
+                  stroke: '#FF4D6D',
+                  strokeWidth: 2.6,
+                  strokeDasharray: '4 6',
+                  strokeLinecap: 'round',
+                  style: { pointerEvents: 'none', filter: 'drop-shadow(0 0 6px rgba(255,77,109,.8))' },
+                }),
+              ]);
+            })),
             h('g', { key: 'rings', className: 'xsdd-rings' }, [200, 360, 520, 700].map((radius) => h('circle', {
               key: radius,
               cx: 0,
@@ -2575,6 +2643,28 @@ window.__ModuleLoader__.load({
           ]))) : null,
         ]),
         h('div', { key: 'hint', className: 'xsdd-ball-hint' }, t(`ball.mode.${mode}.hint`)),
+        tagMenu !== null ? h(MiniMenu, {
+          key: 'tag-menu',
+          x: tagMenu.x,
+          y: tagMenu.y,
+          title: tagMenu.tag,
+          items: [
+            {
+              key: 'link',
+              label: tagAnchor === tagMenu.tag ? t('menu.cancelLink') : t('menu.linkGroup'),
+              onClick: () => setTagAnchor(tagAnchor === tagMenu.tag ? null : tagMenu.tag),
+            },
+            ...tagLinks
+              .filter((link) => link.from === tagMenu.tag || link.to === tagMenu.tag)
+              .map((link) => ({
+                key: `del-${link.id}`,
+                label: t('menu.cutGroupLink').replace('{tag}', link.from === tagMenu.tag ? link.to : link.from),
+                danger: true,
+                onClick: () => saveTagLinks(tagLinks.filter((item) => item.id !== link.id)),
+              })),
+          ],
+          onClose: () => setTagMenu(null),
+        }) : null,
         ballMenu !== null ? h(MiniMenu, {
           key: 'ball-menu',
           x: ballMenu.x,
