@@ -505,6 +505,7 @@ window.__ModuleLoader__.load({
       '.xsdd-groupby button{border:none;background:transparent;color:inherit;font:inherit;font-size:10.5px;font-weight:700;padding:3px 10px;border-radius:999px;cursor:pointer;opacity:.6;}',
       '.xsdd-groupby button:hover{opacity:1;}',
       '.xsdd-groupby button[data-on="true"]{background:#101014;color:#FFD400;opacity:1;}',
+      '.xsdd-ballwrap{position:relative;flex:1;min-height:0;display:flex;}',
       '.xsdd-ballmodes{position:absolute;left:14px;top:12px;z-index:4;display:inline-flex;gap:3px;padding:4px;border-radius:999px;border:1.5px solid var(--xsdd-ink);background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 86%,transparent);backdrop-filter:blur(4px);}',
       '.xsdd-ballmodes button{border:none;background:transparent;color:inherit;font:inherit;font-size:11px;font-weight:700;padding:4px 11px;border-radius:999px;cursor:pointer;opacity:.62;transition:opacity .14s ease,background .14s ease;}',
       '.xsdd-ballmodes button:hover{opacity:1;}',
@@ -2087,11 +2088,7 @@ window.__ModuleLoader__.load({
       const ordered = balls.slice().sort((a, b) => (a.depth - b.depth) || (b.r - a.r));
       const total = groups.reduce((sum, group) => sum + group.count, 0);
 
-      return h('div', {
-        className: 'xsdd-canvas',
-        ref: hostRef,
-        style: { zoom },
-      }, [
+      return h('div', { className: 'xsdd-ballwrap' }, [
         h('div', { key: 'modes', className: 'xsdd-ballmodes' }, [
           h('button', {
             key: 'goo',
@@ -2122,6 +2119,12 @@ window.__ModuleLoader__.load({
             onClick: () => setZoom(1),
           }, `${Math.round(zoom * 100)}%`),
         ]),
+        h('div', {
+          key: 'canvas',
+          className: 'xsdd-canvas',
+          ref: hostRef,
+          style: { zoom },
+        }, [
         h('svg', {
           key: 'svg',
           className: 'xsdd-svg',
@@ -2517,6 +2520,7 @@ window.__ModuleLoader__.load({
           },
           onCancel: () => setLinkPick(null),
         }) : null,
+        ]),
       ]);
     }
 
