@@ -124,6 +124,10 @@ window.__ModuleLoader__.load({
       'trash.purge': '永久删除',
       'menu.deleteGroup': '删除整组（进回收站）',
       'trash.groupMoved': '已把 {n} 个节点移入回收站',
+      'bulk.group': '编组',
+      'bulk.group.hint': '给选中的节点打上同一个标签',
+      'bulk.group.heading': '给 {n} 个节点打标签',
+      'bulk.group.done': '已给 {n} 个节点打上「{tag}」',
       'link.mode.off': '连线模式：关',
       'link.mode.on': '连线模式：开',
       'link.mode.pick': '点第二张卡片建立连线',
@@ -258,6 +262,10 @@ window.__ModuleLoader__.load({
       'trash.purge': 'Delete forever',
       'menu.deleteGroup': 'Delete whole group (to trash)',
       'trash.groupMoved': 'Moved {n} nodes to trash',
+      'bulk.group': 'Group',
+      'bulk.group.hint': 'Tag every selected node',
+      'bulk.group.heading': 'Tag {n} nodes',
+      'bulk.group.done': 'Tagged {n} nodes with "{tag}"',
       'link.mode.off': 'Link mode: off',
       'link.mode.on': 'Link mode: on',
       'link.mode.pick': 'Click a second card to link',
@@ -2653,8 +2661,9 @@ window.__ModuleLoader__.load({
     }
 
     function ForestView(props) {
-      const { groups, t, onEnter } = props;
+      const { groups, t, onEnter, onDeleteGroup } = props;
       const hostRef = useRef(null);
+      const [treeMenu, setTreeMenu] = useState(null);
       const [box, setBox] = useState({ w: 1000, h: 700 });
       const [positions, setPositions] = useState(() => {
         const saved = readJson('xs-dev-diary:forest', null);
@@ -2746,27 +2755,58 @@ window.__ModuleLoader__.load({
             base: pan,
           };
         },
-      }, items.map(({ group, x, y }) => h('button', {
-        key: group.kind,
-        type: 'button',
-        className: 'xsdd-plant',
-        style: { left: `${x - pan.x}px`, top: `${y - pan.y}px` },
-        'data-dragging': dragRef.current && dragRef.current.kind === group.kind && dragRef.current.moved ? 'true' : 'false',
-        onPointerDown: (event) => {
-          event.stopPropagation();
-          if (event.button !== 0) return;
-          dragRef.current = {
-            kind: group.kind,
-            startX: event.clientX,
-            startY: event.clientY,
-            base: { x, y },
-            moved: false,
-          };
-        },
       }, [
-        h(ForestTree, { key: 'tree', group, t }),
-        h('span', { key: 'label', className: 'xsdd-plant-label' }, group.label),
-      ])));
+        ...items.map(({ group, x, y }) => h('button', {
+          key: group.kind,
+          type: 'button',
+          className: 'xsdd-plant',
+          style: { left: `${x - pan.x}px`, top: `${y - pan.y}px` },
+          'data-dragging': dragRef.current && dragRef.current.kind === group.kind && dragRef.current.moved ? 'true' : 'false',
+          onPointerDown: (event) => {
+            event.stopPropagation();
+            if (event.button !== 0) return;
+            dragRef.current = {
+              kind: group.kind,
+              startX: event.clientX,
+              startY: event.clientY,
+              base: { x, y },
+              moved: false,
+            };
+          },
+          onContextMenu: (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            setTreeMenu({ kind: group.kind, x: event.clientX, y: event.clientY });
+          },
+        }, [
+          h(ForestTree, { key: 'tree', group, t }),
+          h('span', { key: 'label', className: 'xsdd-plant-label' }, group.label),
+        ])),
+        treeMenu !== null ? h(MiniMenu, {
+          key: 'tree-menu',
+          x: treeMenu.x,
+          y: treeMenu.y,
+          title: t('menu.ball'),
+          items: [
+            {
+              key: 'enter',
+              label: t('menu.enter'),
+              onClick: () => onEnter(treeMenu.kind),
+            },
+            {
+              key: 'delgroup',
+              label: t('menu.deleteGroup'),
+              danger: true,
+              onClick: () => {
+                if (typeof onDeleteGroup !== 'function') return;
+                const group = groups.find((item) => item.kind === treeMenu.kind);
+                if (group) onDeleteGroup(group);
+              },
+            },
+          ],
+          onClose: () => setTreeMenu(null),
+        }) : null,
+      ]);
     }
 
     function TreeView(props) {
@@ -2836,7 +2876,7 @@ window.__ModuleLoader__.load({
       };
 
       if (scope === null && groups.length > 1) {
-        return h(ForestView, { groups, t, onEnter });
+        return h(ForestView, { groups, t, onEnter, onDeleteGroup: props.onDeleteGroup });
       }
       return h('div', { className: 'xsdd-tree' }, roots.map((node) => renderNode(node, 0)));
     }
@@ -4084,6 +4124,7 @@ window.__ModuleLoader__.load({
       });
       const [trashOpen, setTrashOpen] = useState(false);
       const [selection, setSelection] = useState(() => new Set());
+      const [groupPrompt, setGroupPrompt] = useState(false);
       const [zoom, setZoom] = useState(() => {
         const saved = Number(readJson('xs-dev-diary:zoom', 1));
         return Number.isFinite(saved) && saved >= 0.5 && saved <= 1.6 ? saved : 1;
@@ -4366,6 +4407,13 @@ window.__ModuleLoader__.load({
             onClick: () => setTrashOpen(true),
           }, `${t('trash.title')} · ${trashNodes.length}`),
           selection.size > 0 ? h('button', {
+            key: 'bulkgroup',
+            type: 'button',
+            className: 'xsdd-btn',
+            title: t('bulk.group.hint'),
+            onClick: () => setGroupPrompt(true),
+          }, `${t('bulk.group')} · ${selection.size}`) : null,
+          selection.size > 0 ? h('button', {
             key: 'bulkdel',
             type: 'button',
             className: 'xsdd-btn xsdd-danger',
@@ -4479,6 +4527,7 @@ window.__ModuleLoader__.load({
                 onSelect: setSelectedId,
                 scope,
                 groups: kindGroups,
+                onDeleteGroup: deleteGroup,
                 onEnter: enterScope,
                 t,
               })
@@ -4532,6 +4581,29 @@ window.__ModuleLoader__.load({
           h('i', { key: 'i', style: { background: kindColor(kind) } }),
           t(`kind.${kind}`),
         ]))),
+        groupPrompt ? h(RenamePopover, {
+          key: 'group-prompt',
+          x: Math.max(40, window.innerWidth / 2 - 160),
+          y: 150,
+          heading: t('bulk.group.heading').replace('{n}', String(selection.size)),
+          value: '',
+          t,
+          onCommit: async (text) => {
+            setGroupPrompt(false);
+            const tag = String(text).trim();
+            if (tag.length === 0) return;
+            const ids = Array.from(selection);
+            await Promise.all(ids.map(async (id) => {
+              const node = nodes.find((entry) => entry.id === id);
+              if (!node) return;
+              const tags = Array.from(new Set([...(node.tags || []), tag]));
+              await postOp({ op: 'update', id, tags });
+            }));
+            refresh();
+            notify(t('bulk.group.done').replace('{n}', String(ids.length)).replace('{tag}', tag));
+          },
+          onCancel: () => setGroupPrompt(false),
+        }) : null,
         trashOpen ? h('div', {
           key: 'trash',
           className: 'xsdd-modal-mask',
