@@ -536,7 +536,7 @@ window.__ModuleLoader__.load({
       '.xsdd-haxis-item{position:relative;flex:none;width:268px;border:none;background:transparent;padding:0;cursor:pointer;text-align:left;font:inherit;color:inherit;display:flex;flex-direction:column;}',
       '.xsdd-haxis-dot{position:absolute;left:50%;top:-37px;width:18px;height:18px;margin-left:-9px;border-radius:50%;background:var(--tone);border:2.5px solid var(--xsdd-ink);box-shadow:0 0 0 5px color-mix(in srgb,var(--tone) 20%,transparent);z-index:2;transition:transform .16s cubic-bezier(.34,1.56,.64,1);}',
       '.xsdd-haxis-item:hover .xsdd-haxis-dot{transform:scale(1.3);}',
-      '.xsdd-haxis-stem{position:absolute;left:50%;top:-28px;width:2px;height:28px;margin-left:-1px;background:color-mix(in srgb,var(--tone) 55%,transparent);}',
+      '.xsdd-haxis-stem{position:absolute;left:50%;top:-28px;width:2px;height:28px;margin-left:-1px;background:var(--tone);opacity:.55;}',
       '.xsdd-haxis-card{display:flex;flex-direction:column;gap:7px;padding:13px 15px;border-radius:18px;border:2.5px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1);box-shadow:4px 4px 0 var(--xsdd-ink);transition:transform .16s cubic-bezier(.34,1.56,.64,1),box-shadow .16s ease,border-color .16s ease;}',
       '.xsdd-haxis-item:hover .xsdd-haxis-card{border-color:#FFD400;box-shadow:6px 6px 0 var(--xsdd-ink);}',
       '.xsdd-haxis-item[data-active="true"] .xsdd-haxis-card{border-color:#FFD400;}',
@@ -560,6 +560,8 @@ window.__ModuleLoader__.load({
       '.xsdd-haxis-item--center .xsdd-haxis-stem{top:260px;height:30px;}',
       '.xsdd-haxis-card--float{position:relative;}',
       '.xsdd-haxis-item[data-hover="true"] .xsdd-haxis-card{border-color:#FFD400;box-shadow:0 0 0 3px rgba(255,212,0,.3),6px 6px 0 var(--xsdd-ink);}',
+      '.xsdd-haxis-item[data-anchor="true"] .xsdd-haxis-card{border-color:#FFD400;box-shadow:0 0 0 4px rgba(255,212,0,.45),6px 6px 0 var(--xsdd-ink);animation:xsdd-anchor-pulse 1.2s ease-in-out infinite;}',
+      '@keyframes xsdd-anchor-pulse{0%,100%{box-shadow:0 0 0 4px rgba(255,212,0,.45),6px 6px 0 var(--xsdd-ink);}50%{box-shadow:0 0 0 9px rgba(255,212,0,.16),6px 6px 0 var(--xsdd-ink);}}',
       '.xsdd-haxis-item[data-dragging="true"]{opacity:.9;}',
       '.xsdd-haxis-tail{position:absolute;left:50%;bottom:-13px;margin-left:-12px;width:24px;height:24px;border-radius:50%;border:2px solid var(--xsdd-ink);background:var(--tone);color:#101014;font:inherit;font-size:15px;font-weight:800;line-height:1;cursor:crosshair;padding:0;opacity:0;pointer-events:none;transition:opacity .14s ease;}',
       '.xsdd-haxis-card:hover .xsdd-haxis-tail{opacity:1;pointer-events:auto;}',
@@ -3233,10 +3235,15 @@ window.__ModuleLoader__.load({
               d,
               fill: 'none',
               stroke: '#FFD400',
-              strokeWidth: 1.7,
-              opacity: 0.6,
-              strokeDasharray: '5 5',
-              style: { pointerEvents: 'stroke', cursor: 'pointer' },
+              strokeWidth: 2.6,
+              opacity: 0.95,
+              strokeDasharray: '7 6',
+              strokeLinecap: 'round',
+              style: {
+                pointerEvents: 'stroke',
+                cursor: 'pointer',
+                filter: 'drop-shadow(0 0 5px rgba(255,212,0,.75))',
+              },
               onContextMenu: (event) => {
                 event.preventDefault();
                 event.stopPropagation();
@@ -3287,6 +3294,7 @@ window.__ModuleLoader__.load({
             'data-node-id': node.id,
             'data-active': node.id === selectedId ? 'true' : 'false',
             'data-hover': linkHover === node.id ? 'true' : 'false',
+            'data-anchor': linkAnchor === node.id ? 'true' : 'false',
             'data-dragging': draggingId === node.id ? 'true' : 'false',
             style: { '--tone': kindColor(node.kind) },
             onPointerDown: (event) => {
@@ -3445,8 +3453,7 @@ window.__ModuleLoader__.load({
             const current = pick;
             setPick(null);
             if (typeof onLink === 'function') onLink(current.from, current.to, relation);
-          },
-          onCancel: () => setPick(null),
+          },          onCancel: () => setPick(null),
         }) : null,
         ]),
       ]);
