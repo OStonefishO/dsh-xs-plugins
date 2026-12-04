@@ -3006,7 +3006,11 @@ window.__ModuleLoader__.load({
         ref: hostRef,
         style: { height: `${contentH}px` },
       }, [
-        h('div', { key: 'rail', className: 'xsdd-haxis-line', style: { top: `${axisY}px` } }),
+        h('div', {
+          key: 'rail',
+          className: 'xsdd-haxis-line',
+          style: { top: `${axisY}px`, width: `${contentW + 3200}px`, right: 'auto' },
+        }),
         h('svg', {
           key: 'edges',
           className: 'xsdd-axis-edges',
@@ -3384,7 +3388,11 @@ window.__ModuleLoader__.load({
           if (event.target === event.currentTarget) event.preventDefault();
         },
       }, [
-        h('div', { key: 'line', className: 'xsdd-haxis-line' }),
+        h('div', {
+          key: 'line',
+          className: 'xsdd-haxis-line',
+          style: { width: `${contentWidth + 3200}px`, right: 'auto' },
+        }),
         h('svg', {
           key: 'edges',
           className: 'xsdd-axis-edges',
