@@ -3301,6 +3301,11 @@ window.__ModuleLoader__.load({
       const [hoverEdge, setHoverEdge] = useState(null);
       const [marquee, setMarquee] = useState(null);
       const marqueeRef = useRef(null);
+      const [collapsedTags, setCollapsedTags] = useState(() => {
+        const saved = readJson('xs-dev-diary:tag-collapsed', null);
+        return Array.isArray(saved) ? saved : [];
+      });
+      const [groupMenu, setGroupMenu] = useState(null);
       const [linkMode, setLinkMode] = useState(false);
       const [linkAnchor, setLinkAnchor] = useState(null);
       const suppressClickRef = useRef(false);
@@ -3490,11 +3495,6 @@ window.__ModuleLoader__.load({
       const contentWidth = PAD * 2 + ordered.length * ITEM_W + Math.max(0, ordered.length - 1) * ITEM_GAP;
 
       const TAG_COLORS = ['#00D1FF', '#FFD400', '#FF4D6D', '#7C4DFF', '#00E38C', '#FF7A00', '#FF8FB1', '#9BE15D'];
-      const [collapsedTags, setCollapsedTags] = useState(() => {
-        const saved = readJson('xs-dev-diary:tag-collapsed', null);
-        return Array.isArray(saved) ? saved : [];
-      });
-      const [groupMenu, setGroupMenu] = useState(null);
       const tagBoxes = (() => {
         const map = new Map();
         for (const node of ordered) {
