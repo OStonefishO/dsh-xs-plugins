@@ -122,6 +122,8 @@ window.__ModuleLoader__.load({
       'trash.empty': '回收站是空的',
       'trash.restore': '恢复',
       'trash.purge': '永久删除',
+      'menu.deleteGroup': '删除整组（进回收站）',
+      'trash.groupMoved': '已把 {n} 个节点移入回收站',
       'link.mode.off': '连线模式：关',
       'link.mode.on': '连线模式：开',
       'link.mode.pick': '点第二张卡片建立连线',
@@ -254,6 +256,8 @@ window.__ModuleLoader__.load({
       'trash.empty': 'Trash is empty',
       'trash.restore': 'Restore',
       'trash.purge': 'Delete forever',
+      'menu.deleteGroup': 'Delete whole group (to trash)',
+      'trash.groupMoved': 'Moved {n} nodes to trash',
       'link.mode.off': 'Link mode: off',
       'link.mode.on': 'Link mode: on',
       'link.mode.pick': 'Click a second card to link',
@@ -1660,7 +1664,7 @@ window.__ModuleLoader__.load({
     }
 
     function OverviewGraph(props) {
-      const { groups, allEdges, onEnter, onRenameGroup, t } = props;
+      const { groups, allEdges, onEnter, onRenameGroup, onDeleteGroup, t } = props;
       const hostRef = useRef(null);
       const [box, setBox] = useState({ w: 960, h: 640 });
       const [mode, setMode] = useState(() => {
@@ -2459,6 +2463,16 @@ window.__ModuleLoader__.load({
                 label: t('menu.enter'),
                 onClick: () => onEnter(ballMenu.key),
               },
+              {
+                key: 'delgroup',
+                label: t('menu.deleteGroup'),
+                danger: true,
+                onClick: () => {
+                  if (typeof onDeleteGroup !== 'function') return;
+                  const group = groups.find((item) => item.kind === ballMenu.key);
+                  if (group) onDeleteGroup(group);
+                },
+              },
             ],
           onClose: () => setBallMenu(null),
         }) : null,
@@ -2501,7 +2515,7 @@ window.__ModuleLoader__.load({
     function GraphView(props) {
       const { scope, groups, allEdges, onEnter, t } = props;
       if (scope === null && groups.length > 1) {
-        return h(OverviewGraph, { groups, allEdges, onEnter, onRenameGroup: props.onRenameGroup, t });
+        return h(OverviewGraph, { groups, allEdges, onEnter, onRenameGroup: props.onRenameGroup, onDeleteGroup: props.onDeleteGroup, t });
       }
       return h(NodeGraph, props);
     }
@@ -2828,7 +2842,7 @@ window.__ModuleLoader__.load({
     }
 
     function GroupGrid(props) {
-      const { groups, t, onEnter, onRemoveLink, variant, edges } = props;
+      const { groups, t, onEnter, onRemoveLink, onDeleteGroup, variant, edges } = props;
       const mode = variant === 'axis' ? 'axis' : 'grid';
       const hostRef = useRef(null);
       const [lineMenu, setLineMenu] = useState(null);
@@ -3003,6 +3017,11 @@ window.__ModuleLoader__.load({
               moved: false,
             };
           },
+          onContextMenu: (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            setLineMenu({ groupKey: group.kind, x: event.clientX, y: event.clientY });
+          },
         }, [
           h('span', {
             key: 'dot',
@@ -3022,8 +3041,24 @@ window.__ModuleLoader__.load({
           key: 'station-line-menu',
           x: lineMenu.x,
           y: lineMenu.y,
-          title: t('menu.line'),
-          items: [{
+          title: lineMenu.groupKey ? t('menu.ball') : t('menu.line'),
+          items: lineMenu.groupKey ? [
+            {
+              key: 'enter',
+              label: t('menu.enter'),
+              onClick: () => onEnter(lineMenu.groupKey),
+            },
+            {
+              key: 'delgroup',
+              label: t('menu.deleteGroup'),
+              danger: true,
+              onClick: () => {
+                if (typeof onDeleteGroup !== 'function') return;
+                const group = groups.find((item) => item.kind === lineMenu.groupKey);
+                if (group) onDeleteGroup(group);
+              },
+            },
+          ] : [{
             key: 'del',
             label: t('menu.delete'),
             danger: true,
@@ -3046,7 +3081,7 @@ window.__ModuleLoader__.load({
     }
 
     function TimelineView(props) {
-      const { nodes, edges, zoom, selectedId, onSelect, onLink, onRemoveLink, t, scope, kindGroups, onEnter, selection, onToggleSelect } = props;
+      const { nodes, edges, zoom, selectedId, onSelect, onLink, onRemoveLink, t, scope, kindGroups, onEnter, selection, onToggleSelect, onDeleteGroup } = props;
       const [offsets, setOffsets] = useState(() => {
         const saved = readJson('xs-dev-diary:axis-offsets', null);
         return saved && typeof saved === 'object' ? saved : {};
@@ -3224,7 +3259,7 @@ window.__ModuleLoader__.load({
       }, [onSelect]);
 
       if (scope === null && kindGroups.length > 1) {
-        return h(GroupGrid, { groups: kindGroups, edges, onRemoveLink, t, onEnter, variant: 'axis' });
+        return h(GroupGrid, { groups: kindGroups, edges, onRemoveLink, onDeleteGroup, t, onEnter, variant: 'axis' });
       }
 
       const ordered = nodes.slice().sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
@@ -4252,6 +4287,14 @@ window.__ModuleLoader__.load({
         setCustomLabels((prev) => ({ ...prev, [key]: label }));
       }, []);
 
+      const deleteGroup = async (group) => {
+        const ids = (group && Array.isArray(group.nodes) ? group.nodes : []).map((entry) => entry.id);
+        if (ids.length === 0) return;
+        await Promise.all(ids.map((id) => postOp({ op: 'remove', id })));
+        refresh();
+        notify(t('trash.groupMoved').replace('{n}', String(ids.length)));
+      };
+
       const copyMarkdown = async () => {
         const markdown = diaryToMarkdown(state, t);
         try {
@@ -4419,6 +4462,7 @@ window.__ModuleLoader__.load({
             onEditNode: (node) => setEditor({ mode: 'edit', node }),
             onRemoveNode: removeNode,
             onRenameGroup: renameGroup,
+            onDeleteGroup: deleteGroup,
             scope,
             groups: kindGroups,
             allEdges: edges,
