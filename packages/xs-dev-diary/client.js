@@ -3542,7 +3542,7 @@ window.__ModuleLoader__.load({
           style: { pointerEvents: 'none' },
         }, tagBoxes.map((box) => {
           const collapsed = collapsedSet.has(box.tag);
-          const labelW = Math.min(220, 44 + box.tag.length * 9 + String(box.count).length * 7);
+          const labelW = Math.min(240, 52 + box.tag.length * 9.6 + String(box.count).length * 8);
           return h('g', { key: `tag-${box.tag}` }, [
             h('rect', {
               key: 'box',
@@ -3551,12 +3551,13 @@ window.__ModuleLoader__.load({
               width: box.right - box.left,
               height: box.bottom - box.top,
               rx: 20,
-              fill: collapsed ? 'transparent' : box.color,
-              fillOpacity: collapsed ? 0 : 0.035,
+              fill: box.color,
+              fillOpacity: collapsed ? 0 : 0.09,
               stroke: box.color,
-              strokeWidth: collapsed ? 2.2 : 1.8,
-              strokeDasharray: collapsed ? 'none' : '9 7',
-              opacity: collapsed ? 0.95 : 0.75,
+              strokeWidth: collapsed ? 3 : 2.6,
+              strokeDasharray: collapsed ? 'none' : '10 8',
+              opacity: 1,
+              style: { filter: `drop-shadow(0 0 7px ${box.color}b0)` },
             }),
             h('g', {
               key: 'head',
@@ -3581,23 +3582,24 @@ window.__ModuleLoader__.load({
                 x: 0,
                 y: 0,
                 width: labelW,
-                height: 24,
-                rx: 12,
+                height: 26,
+                rx: 13,
                 fill: box.color,
                 stroke: '#101014',
-                strokeWidth: 1.6,
+                strokeWidth: 1.8,
+                style: { filter: `drop-shadow(0 0 6px ${box.color}90)` },
               }),
               h('text', {
                 key: 'arrow',
-                x: 11,
-                y: 16,
-                style: { fontSize: '10px', fontWeight: 800, fill: '#101014' },
+                x: 12,
+                y: 17.5,
+                style: { fontSize: '11px', fontWeight: 800, fill: '#101014' },
               }, collapsed ? '▸' : '▾'),
               h('text', {
                 key: 'name',
-                x: 24,
-                y: 16,
-                style: { fontSize: '10.5px', fontWeight: 800, fill: '#101014' },
+                x: 27,
+                y: 17.5,
+                style: { fontSize: '11.5px', fontWeight: 800, fill: '#101014' },
               }, `${String(box.tag).slice(0, 12)} · ${box.count}`),
             ]),
           ]);
