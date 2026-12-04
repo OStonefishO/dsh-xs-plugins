@@ -1426,6 +1426,48 @@ window.__ModuleLoader__.load({
         };
       })();
 
+      const tagGroups = (() => {
+        const map = new Map();
+        for (const node of nodes) {
+          for (const tag of node.tags || []) {
+            if (!map.has(tag)) map.set(tag, []);
+            map.get(tag).push(node);
+          }
+        }
+        const colors = ['#00D1FF', '#FFD400', '#FF4D6D', '#7C4DFF', '#00E38C', '#FF7A00', '#FF8FB1', '#9BE15D'];
+        const out = [];
+        for (const [tag, list] of map.entries()) {
+          if (list.length < 2) continue;
+          let minX = Infinity;
+          let minY = Infinity;
+          let maxX = -Infinity;
+          let maxY = -Infinity;
+          let counted = 0;
+          for (const node of list) {
+            const point = sim.current.pos.get(node.id);
+            if (!point) continue;
+            minX = Math.min(minX, point.x);
+            maxX = Math.max(maxX, point.x + 170);
+            minY = Math.min(minY, point.y);
+            maxY = Math.max(maxY, point.y + 46);
+            counted += 1;
+          }
+          if (counted < 2) continue;
+          let hash = 0;
+          for (let i = 0; i < tag.length; i += 1) hash = (hash * 31 + tag.charCodeAt(i)) % 997;
+          out.push({
+            tag,
+            count: list.length,
+            color: colors[hash % colors.length],
+            cx: (minX + maxX) / 2,
+            cy: (minY + maxY) / 2,
+            rx: Math.max(140, (maxX - minX) / 2 + 40),
+            ry: Math.max(80, (maxY - minY) / 2 + 34),
+          });
+        }
+        return out;
+      })();
+
       return h('div', { className: 'xsdd-canvas', ref: hostRef }, [
         marquee !== null && Math.abs(marquee.x1 - marquee.x0) + Math.abs(marquee.y1 - marquee.y0) > 4 ? h('div', {
           key: 'marquee',
@@ -1449,6 +1491,28 @@ window.__ModuleLoader__.load({
           onPointerDown: beginPan,
         }, [
           h('g', { key: 'world', transform: `translate(${pan.x},${pan.y}) scale(${scale})` }, [
+            h('g', { key: 'taggroups' }, tagGroups.map((group) => h('g', { key: `tg-${group.tag}` }, [
+              h('ellipse', {
+                key: 'ring',
+                cx: group.cx,
+                cy: group.cy,
+                rx: group.rx,
+                ry: group.ry,
+                fill: group.color,
+                fillOpacity: 0.05,
+                stroke: group.color,
+                strokeWidth: 2.2,
+                strokeDasharray: '11 10',
+                style: { filter: `drop-shadow(0 0 8px ${group.color}90)` },
+              }),
+              h('text', {
+                key: 'label',
+                x: group.cx,
+                y: group.cy - group.ry - 12,
+                textAnchor: 'middle',
+                style: { fontSize: '13px', fontWeight: 800, fill: group.color },
+              }, `${String(group.tag).slice(0, 14)} · ${group.count}`),
+            ]))),
             h('g', { key: 'rings', className: 'xsdd-rings' }, [200, 360, 520, 700].map((radius) => h('circle', {
               key: radius,
               cx: 0,
