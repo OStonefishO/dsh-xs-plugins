@@ -520,6 +520,10 @@ function dispatch(op, payload) {
       }).then((result) => ({ state: result.state }));
     case 'add':
       return mutate((state) => {
+        const fromWorkbench = textOf(payload.origin) === 'workbench';
+        if (!fromWorkbench && state.settings.recording !== true) {
+          throw new Error('录制已关闭：未写入开发者日记');
+        }
         const node = addNode(state, payload, {
           sessionId: textOf(payload.sessionId),
           sessionTitle: textOf(payload.sessionTitle) || '工作台手动记录',

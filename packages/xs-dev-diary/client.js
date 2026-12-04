@@ -4545,6 +4545,7 @@ window.__ModuleLoader__.load({
             op: 'add',
             ...payload,
             parentId: draft.parentId,
+            origin: 'workbench',
             sessionId: groupBy === 'session' && scope ? scope : 'workbench',
             sessionTitle: groupBy === 'session' && scopeGroup ? scopeGroup.label : '',
           });
