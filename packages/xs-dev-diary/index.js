@@ -398,6 +398,10 @@ async function runAction(action, args, source) {
     return toolResult(result.state, `开发者日记${on ? '开始录制' : '停止录制'}。${renderSummary(result.state)}`);
   }
   if (action === 'add') {
+    const before = cacheReady ? cachedState : await readStateFromDisk();
+    if (before.settings.recording !== true) {
+      return toolResult(before, '录制已关闭，本次没有写入开发者日记。需要记录请先在胶囊下拉里打开「记录」开关。');
+    }
     const result = await mutate((state) => {
       const node = addNode(state, args, source);
       return { state, node };
