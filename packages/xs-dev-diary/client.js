@@ -122,6 +122,8 @@ window.__ModuleLoader__.load({
       'trash.empty': '回收站是空的',
       'trash.restore': '恢复',
       'trash.purge': '永久删除',
+      'work.groups': '编组框',
+      'work.groups.hint': '显示或隐藏编组圈',
       'menu.deleteGroup': '删除整组（进回收站）',
       'trash.groupMoved': '已把 {n} 个节点移入回收站',
       'bulk.group': '编组',
@@ -268,6 +270,8 @@ window.__ModuleLoader__.load({
       'trash.empty': 'Trash is empty',
       'trash.restore': 'Restore',
       'trash.purge': 'Delete forever',
+      'work.groups': 'Groups',
+      'work.groups.hint': 'Show or hide group rings',
       'menu.deleteGroup': 'Delete whole group (to trash)',
       'trash.groupMoved': 'Moved {n} nodes to trash',
       'bulk.group': 'Group',
@@ -1128,7 +1132,7 @@ window.__ModuleLoader__.load({
     }
 
     function NodeGraph(props) {
-      const { nodes, edges, selectedId, onSelect, onLink, onRemoveLink, onRenameNode, onEditNode, onRemoveNode, selection, onSetSelection, t } = props;
+      const { nodes, edges, selectedId, onSelect, onLink, onRemoveLink, onRenameNode, onEditNode, onRemoveNode, selection, onSetSelection, showGroups, t } = props;
       const hostRef = useRef(null);
       const { sim, tick, startLoop, persist, reset } = useGraphLayout(nodes, edges);
       const [, setViewportTick] = useState(0);
@@ -1507,7 +1511,7 @@ window.__ModuleLoader__.load({
           onPointerDown: beginPan,
         }, [
           h('g', { key: 'world', transform: `translate(${pan.x},${pan.y}) scale(${scale})` }, [
-            h('g', { key: 'taggroups' }, tagGroups.map((group) => h('g', { key: `tg-${group.tag}` }, [
+            h('g', { key: 'taggroups' }, showGroups === false ? null : tagGroups.map((group) => h('g', { key: `tg-${group.tag}` }, [
               h('ellipse', {
                 key: 'ring',
                 cx: group.cx,
@@ -1547,7 +1551,7 @@ window.__ModuleLoader__.load({
                 style: { fontSize: '13px', fontWeight: 800, fill: group.color, pointerEvents: 'none' },
               }, `${String(group.tag).slice(0, 14)} · ${group.count}${tagAnchor === group.tag ? ' ←' : ''}`),
             ]))),
-            h('g', { key: 'taglinks' }, tagLinks.map((link) => {
+            h('g', { key: 'taglinks' }, showGroups === false ? null : tagLinks.map((link) => {
               const a = tagGroups.find((group) => group.tag === link.from);
               const b = tagGroups.find((group) => group.tag === link.to);
               if (!a || !b) return null;
@@ -3374,7 +3378,7 @@ window.__ModuleLoader__.load({
     }
 
     function TimelineView(props) {
-      const { nodes, edges, zoom, selectedId, onSelect, onLink, onRemoveLink, t, scope, kindGroups, onEnter, selection, onToggleSelect, onSetSelection, onDeleteGroup, onUntag } = props;
+      const { nodes, edges, zoom, selectedId, onSelect, onLink, onRemoveLink, t, scope, kindGroups, onEnter, selection, onToggleSelect, onSetSelection, onDeleteGroup, onUntag, showGroups } = props;
       const [offsets, setOffsets] = useState(() => {
         const saved = readJson('xs-dev-diary:axis-offsets', null);
         return saved && typeof saved === 'object' ? saved : {};
@@ -3693,7 +3697,7 @@ window.__ModuleLoader__.load({
           className: 'xsdd-axis-edges',
           width: contentWidth,
           height: 560,
-          style: { pointerEvents: 'none' },
+          style: { pointerEvents: 'none', display: showGroups === false ? 'none' : 'block' },
         }, tagBoxes.map((box) => {
           const collapsed = collapsedSet.has(box.tag);
           const cx = (box.left + box.right) / 2;
@@ -4539,6 +4543,7 @@ window.__ModuleLoader__.load({
       const [trashOpen, setTrashOpen] = useState(false);
       const [selection, setSelection] = useState(() => new Set());
       const [groupPrompt, setGroupPrompt] = useState(false);
+      const [showGroups, setShowGroups] = useState(() => readJson('xs-dev-diary:show-groups', true) !== false);
       const [zoom, setZoom] = useState(() => {
         const saved = Number(readJson('xs-dev-diary:zoom', 1));
         return Number.isFinite(saved) && saved >= 0.5 && saved <= 1.6 ? saved : 1;
@@ -4823,6 +4828,20 @@ window.__ModuleLoader__.load({
           }),
           h('button', { key: 'export', type: 'button', className: 'xsdd-btn', 'data-ghost': 'true', onClick: copyMarkdown }, t('work.export')),
           h('button', {
+            key: 'groups',
+            type: 'button',
+            className: 'xsdd-btn',
+            'data-ghost': 'true',
+            title: t('work.groups.hint'),
+            onClick: () => {
+              setShowGroups((prev) => {
+                const next = !prev;
+                writeJson('xs-dev-diary:show-groups', next);
+                return next;
+              });
+            },
+          }, `${t('work.groups')} · ${showGroups ? 'ON' : 'OFF'}`),
+          h('button', {
             key: 'trash',
             type: 'button',
             className: 'xsdd-btn',
@@ -4937,6 +4956,7 @@ window.__ModuleLoader__.load({
             onDeleteGroup: deleteGroup,
             selection,
             onSetSelection: (ids) => setSelection(new Set(ids)),
+            showGroups,
             scope,
             groups: kindGroups,
             allEdges: edges,
@@ -4977,6 +4997,7 @@ window.__ModuleLoader__.load({
                 }),
                 onSetSelection: (ids) => setSelection(new Set(ids)),
                 onUntag: untagGroup,
+                showGroups,
                 onEnter: enterScope,
                 t,
               }),
