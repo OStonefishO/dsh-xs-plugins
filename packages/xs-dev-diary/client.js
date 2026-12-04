@@ -117,6 +117,9 @@ window.__ModuleLoader__.load({
       'menu.detach': '断开与主轴的连接',
       'menu.reconnect': '重新连到主轴',
       'menu.linkFrom': '拉一条线连接到…',
+      'link.mode.off': '连线模式：关',
+      'link.mode.on': '连线模式：开',
+      'link.mode.pick': '点第二张卡片建立连线',
       'menu.solidify': '固化成手动连线',
       'zoom.in': '放大',
       'zoom.out': '缩小',
@@ -241,6 +244,9 @@ window.__ModuleLoader__.load({
       'menu.detach': 'Detach from axis',
       'menu.reconnect': 'Reconnect to axis',
       'menu.linkFrom': 'Draw a link to…',
+      'link.mode.off': 'Link mode: off',
+      'link.mode.on': 'Link mode: on',
+      'link.mode.pick': 'Click a second card to link',
       'menu.solidify': 'Turn into a manual link',
       'zoom.in': 'Zoom in',
       'zoom.out': 'Zoom out',
@@ -539,6 +545,11 @@ window.__ModuleLoader__.load({
       '.xsdd-haxis-body{font-size:11px;line-height:1.5;color:var(--dsw-alias-label-secondary);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;}',
       '.xsdd-haxis--center{height:560px;min-height:560px;padding:0 34px;overflow-y:auto;align-items:flex-start;}',
       '.xsdd-axis-edges{position:absolute;left:0;top:0;pointer-events:none;overflow:visible;}',
+      '.xsdd-timeline{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden;}',
+      '.xsdd-timeline-bar{flex:none;display:flex;align-items:center;gap:8px;padding:8px 34px 0;}',
+      '.xsdd-linkmode{border:1.5px solid var(--xsdd-ink);background:transparent;color:inherit;font:inherit;font-size:11px;font-weight:700;padding:4px 12px;border-radius:999px;cursor:pointer;opacity:.7;}',
+      '.xsdd-linkmode[data-on="true"]{background:#FFD400;color:#101014;opacity:1;border-color:#101014;}',
+      '.xsdd-timeline-hint{font-size:10.5px;color:var(--dsw-alias-label-secondary);}',
       '.xsdd-haxis--station{display:block;padding:0;overflow:auto;height:100%;}',
       '.xsdd-station{position:absolute;width:268px;border:none;background:transparent;padding:0;cursor:grab;font:inherit;color:inherit;text-align:left;display:flex;flex-direction:column;}',
       '.xsdd-station .xsdd-haxis-card{height:152px;overflow:hidden;}',
@@ -3031,6 +3042,8 @@ window.__ModuleLoader__.load({
       const [ghost, setGhost] = useState(null);
       const [draggingId, setDraggingId] = useState(null);
       const [cardMenu, setCardMenu] = useState(null);
+      const [linkMode, setLinkMode] = useState(false);
+      const [linkAnchor, setLinkAnchor] = useState(null);
       const [linkFrom, setLinkFrom] = useState(null);
       const [linkHover, setLinkHover] = useState(null);
       const [pick, setPick] = useState(null);
@@ -3178,7 +3191,22 @@ window.__ModuleLoader__.load({
       const xOf = (index) => PAD + index * (ITEM_W + ITEM_GAP) + ITEM_W / 2;
       const contentWidth = PAD * 2 + ordered.length * ITEM_W + Math.max(0, ordered.length - 1) * ITEM_GAP;
 
-      return h('div', {
+      return h('div', { className: 'xsdd-timeline' }, [
+        h('div', { key: 'bar', className: 'xsdd-timeline-bar' }, [
+          h('button', {
+            key: 'linkmode',
+            type: 'button',
+            className: 'xsdd-linkmode',
+            'data-on': linkMode ? 'true' : 'false',
+            onClick: () => {
+              setLinkMode((value) => !value);
+              setLinkAnchor(null);
+            },
+          }, linkMode ? t('link.mode.on') : t('link.mode.off')),
+          linkAnchor !== null ? h('span', { key: 'hint', className: 'xsdd-timeline-hint' }, t('link.mode.pick')) : null,
+        ]),
+        h('div', {
+          key: 'canvas',
         className: 'xsdd-haxis xsdd-haxis--center',
         ref: hostRef,
         onPointerDown: (event) => {
@@ -3284,6 +3312,18 @@ window.__ModuleLoader__.load({
               event.preventDefault();
               event.stopPropagation();
               setCardMenu({ id: node.id, x: event.clientX, y: event.clientY });
+            },
+            onClick: (event) => {
+              if (!linkMode) return;
+              event.stopPropagation();
+              if (linkAnchor === null) {
+                setLinkAnchor(node.id);
+                return;
+              }
+              if (linkAnchor !== node.id) {
+                setPick({ from: linkAnchor, to: node.id, x: event.clientX, y: event.clientY });
+                setLinkAnchor(null);
+              }
             },
           }, [
             h('span', {
@@ -3423,6 +3463,7 @@ window.__ModuleLoader__.load({
           },
           onCancel: () => setPick(null),
         }) : null,
+        ]),
       ]);
     }
 
