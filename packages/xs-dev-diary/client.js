@@ -556,7 +556,7 @@ window.__ModuleLoader__.load({
       '.xsdd-haxis-body{font-size:11px;line-height:1.5;color:var(--dsw-alias-label-secondary);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;}',
       '.xsdd-haxis--center{height:560px;min-height:560px;padding:0 34px;overflow-y:auto;align-items:flex-start;}',
       '.xsdd-axis-edges{position:absolute;left:0;top:0;overflow:visible;}',
-      '.xsdd-timeline{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden;}',
+      '.xsdd-timeline{position:relative;flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden;}',
       '.xsdd-trash{display:flex;flex-direction:column;gap:8px;padding:14px 18px 18px;overflow:auto;max-height:62vh;}',
       '.xsdd-trash-row{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:12px;border:1.5px solid var(--dsw-alias-border-l1);}',
       '.xsdd-trash-title{flex:1;min-width:0;font-size:12px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}',
@@ -3534,21 +3534,27 @@ window.__ModuleLoader__.load({
             ]),
           ]);
         }),
-        marquee !== null && Math.abs(marquee.x1 - marquee.x0) + Math.abs(marquee.y1 - marquee.y0) > 4 ? h('div', {
-          key: 'marquee',
-          style: {
-            position: 'fixed',
-            left: `${Math.min(marquee.x0, marquee.x1)}px`,
-            top: `${Math.min(marquee.y0, marquee.y1)}px`,
-            width: `${Math.abs(marquee.x1 - marquee.x0)}px`,
-            height: `${Math.abs(marquee.y1 - marquee.y0)}px`,
-            border: '1.5px dashed #FFD400',
-            background: 'rgba(255,212,0,.1)',
-            borderRadius: '4px',
-            pointerEvents: 'none',
-            zIndex: 2147483000,
-          },
-        }) : null,
+        marquee !== null && Math.abs(marquee.x1 - marquee.x0) + Math.abs(marquee.y1 - marquee.y0) > 4 ? (() => {
+          const host = hostRef.current;
+          if (!host) return null;
+          const box = host.getBoundingClientRect();
+          const z = Number(zoom) || 1;
+          return h('div', {
+            key: 'marquee',
+            style: {
+              position: 'absolute',
+              left: `${(Math.min(marquee.x0, marquee.x1) - box.left) / z + host.scrollLeft}px`,
+              top: `${(Math.min(marquee.y0, marquee.y1) - box.top) / z + host.scrollTop}px`,
+              width: `${Math.abs(marquee.x1 - marquee.x0) / z}px`,
+              height: `${Math.abs(marquee.y1 - marquee.y0) / z}px`,
+              border: '1.5px dashed #FFD400',
+              background: 'rgba(255,212,0,.1)',
+              borderRadius: '4px',
+              pointerEvents: 'none',
+              zIndex: 40,
+            },
+          });
+        })() : null,
         cardMenu !== null ? h(MiniMenu, {
           key: 'card-menu',
           x: cardMenu.x,
