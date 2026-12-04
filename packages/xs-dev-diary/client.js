@@ -563,6 +563,7 @@ window.__ModuleLoader__.load({
       '.xsdd-haxis-card{display:flex;flex-direction:column;gap:7px;padding:13px 15px;border-radius:18px;border:2.5px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1);box-shadow:4px 4px 0 var(--xsdd-ink);transition:transform .16s cubic-bezier(.34,1.56,.64,1),box-shadow .16s ease,border-color .16s ease;}',
       '.xsdd-haxis-item:hover .xsdd-haxis-card{border-color:#FFD400;box-shadow:6px 6px 0 var(--xsdd-ink);}',
       '.xsdd-haxis-card[data-active="true"]{box-shadow:inset 3px 0 0 #FFD400,3px 3px 0 var(--xsdd-ink);}',
+      '.xsdd-node[data-picked="true"]{filter:drop-shadow(0 0 7px rgba(0,209,255,.95));}',
       '.xsdd-haxis-card[data-picked="true"]{border-color:#00D1FF;box-shadow:0 0 0 3px rgba(0,209,255,.4),3px 3px 0 var(--xsdd-ink);}',
       '.xsdd-haxis-time{font-size:10px;font-weight:700;color:var(--dsw-alias-label-secondary);}',
       '.xsdd-haxis-title{font-size:12.5px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}',
@@ -1111,7 +1112,7 @@ window.__ModuleLoader__.load({
     }
 
     function NodeGraph(props) {
-      const { nodes, edges, selectedId, onSelect, onLink, onRemoveLink, onRenameNode, onEditNode, onRemoveNode, t } = props;
+      const { nodes, edges, selectedId, onSelect, onLink, onRemoveLink, onRenameNode, onEditNode, onRemoveNode, selection, onSetSelection, t } = props;
       const hostRef = useRef(null);
       const { sim, tick, startLoop, persist, reset } = useGraphLayout(nodes, edges);
       const [, setViewportTick] = useState(0);
@@ -1124,6 +1125,8 @@ window.__ModuleLoader__.load({
       const [nodeMenu, setNodeMenu] = useState(null);
       const [renaming, setRenaming] = useState(null);
       const [armed, setArmed] = useState(null);
+      const [marquee, setMarquee] = useState(null);
+      const marqueeRef = useRef(null);
       const pointerRef = useRef({ x: 0, y: 0 });
 
       const toWorld = useCallback((event) => {
@@ -1178,6 +1181,14 @@ window.__ModuleLoader__.load({
       useEffect(() => {
         const onMove = (event) => {
           const state = sim.current;
+          if (marqueeRef.current) {
+            const m = marqueeRef.current;
+            m.x1 = event.clientX;
+            m.y1 = event.clientY;
+            if (!m.moved && Math.abs(m.x1 - m.x0) + Math.abs(m.y1 - m.y0) > 8) m.moved = true;
+            setMarquee({ x0: m.x0, y0: m.y0, x1: m.x1, y1: m.y1 });
+            return;
+          }
           if (armed !== null) {
             pointerRef.current = toWorld(event);
             setViewportTick((value) => value + 1);
@@ -1215,6 +1226,30 @@ window.__ModuleLoader__.load({
         };
         const onUp = (event) => {
           const state = sim.current;
+          if (marqueeRef.current) {
+            const m = marqueeRef.current;
+            marqueeRef.current = null;
+            setMarquee(null);
+            if (m.moved) {
+              const host = hostRef.current;
+              const left = Math.min(m.x0, m.x1);
+              const right = Math.max(m.x0, m.x1);
+              const top = Math.min(m.y0, m.y1);
+              const bottom = Math.max(m.y0, m.y1);
+              const hits = [];
+              if (host) {
+                for (const node of host.querySelectorAll('[data-node-id]')) {
+                  const rect = node.getBoundingClientRect();
+                  if (rect.right > left && rect.left < right && rect.bottom > top && rect.top < bottom) {
+                    hits.push(node.getAttribute('data-node-id'));
+                  }
+                }
+              }
+              if (typeof onSetSelection === 'function') onSetSelection(hits);
+            }
+            event.preventDefault();
+            return;
+          }
           if (linkRef.current !== null) {
             const draft = linkRef.current;
             linkRef.current = null;
@@ -1325,6 +1360,18 @@ window.__ModuleLoader__.load({
       };
 
       const beginPan = (event) => {
+        if (event.button === 2) {
+          marqueeRef.current = {
+            x0: event.clientX,
+            y0: event.clientY,
+            x1: event.clientX,
+            y1: event.clientY,
+            moved: false,
+          };
+          setMarquee({ x0: event.clientX, y0: event.clientY, x1: event.clientX, y1: event.clientY });
+          event.preventDefault();
+          return;
+        }
         if (event.button !== 0) return;
         if (pendingLink !== null) {
           setPendingLink(null);
@@ -1370,6 +1417,21 @@ window.__ModuleLoader__.load({
       })();
 
       return h('div', { className: 'xsdd-canvas', ref: hostRef }, [
+        marquee !== null && Math.abs(marquee.x1 - marquee.x0) + Math.abs(marquee.y1 - marquee.y0) > 4 ? h('div', {
+          key: 'marquee',
+          style: {
+            position: 'fixed',
+            left: `${Math.min(marquee.x0, marquee.x1)}px`,
+            top: `${Math.min(marquee.y0, marquee.y1)}px`,
+            width: `${Math.abs(marquee.x1 - marquee.x0)}px`,
+            height: `${Math.abs(marquee.y1 - marquee.y0)}px`,
+            border: '1.5px dashed #FFD400',
+            background: 'rgba(255,212,0,.1)',
+            borderRadius: '4px',
+            pointerEvents: 'none',
+            zIndex: 30,
+          },
+        }) : null,
         h('svg', {
           key: 'svg',
           className: 'xsdd-svg',
@@ -1462,6 +1524,8 @@ window.__ModuleLoader__.load({
               return h('g', {
                 key: node.id,
                 className: 'xsdd-node',
+                'data-node-id': node.id,
+                'data-picked': selection && selection.has(node.id) ? 'true' : 'false',
                 transform: `translate(${point.x},${point.y})`,
                 onPointerDown: (event) => beginDrag(event, node),
                 onContextMenu: (event) => {
@@ -4525,6 +4589,8 @@ window.__ModuleLoader__.load({
             onRemoveNode: removeNode,
             onRenameGroup: renameGroup,
             onDeleteGroup: deleteGroup,
+            selection,
+            onSetSelection: (ids) => setSelection(new Set(ids)),
             scope,
             groups: kindGroups,
             allEdges: edges,
