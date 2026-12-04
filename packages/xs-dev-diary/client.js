@@ -3044,6 +3044,7 @@ window.__ModuleLoader__.load({
       const [cardMenu, setCardMenu] = useState(null);
       const [linkMode, setLinkMode] = useState(false);
       const [linkAnchor, setLinkAnchor] = useState(null);
+      const suppressClickRef = useRef(false);
       const [linkFrom, setLinkFrom] = useState(null);
       const [linkHover, setLinkHover] = useState(null);
       const [pick, setPick] = useState(null);
@@ -3115,25 +3116,11 @@ window.__ModuleLoader__.load({
           }
           const drag = dragRef.current;
           if (!drag) return;
-          const dx = event.clientX - drag.startX;
           const dy = event.clientY - drag.startY;
-          if (!drag.moved && Math.abs(dx) + Math.abs(dy) < 6) return;
+          if (!drag.moved && Math.abs(dy) < 5) return;
           drag.moved = true;
-          const host = hostRef.current;
-          const z = Number(zoom) || 1;
-          if (!linkRef.current) linkRef.current = { from: drag.id, x: event.clientX, y: event.clientY };
-          linkRef.current.x = event.clientX;
-          linkRef.current.y = event.clientY;
-          if (host) {
-            const box = host.getBoundingClientRect();
-            setGhost({
-              x: (event.clientX - box.left) / z + host.scrollLeft,
-              y: (event.clientY - box.top) / z + host.scrollTop,
-            });
-          }
-          setLinkFrom({ from: drag.id, x: event.clientX, y: event.clientY });
-          const hover = findTarget(event, drag.id);
-          setLinkHover(hover && hover !== drag.id ? hover : null);
+          const next = Math.max(-250, Math.min(250, drag.base + dy));
+          setOffsets((prev) => ({ ...prev, [drag.id]: next }));
         };
 
         const onUp = (event) => {
@@ -3161,10 +3148,8 @@ window.__ModuleLoader__.load({
             onSelect(drag.id);
             return;
           }
-          const dropTarget = findTarget(event, drag.id);
-          if (dropTarget && dropTarget !== drag.id) {
-            setPick({ from: drag.id, to: dropTarget, x: event.clientX, y: event.clientY });
-          }
+          suppressClickRef.current = true;
+          writeJson('xs-dev-diary:axis-offsets', offsetsRef.current);
         };
 
         window.addEventListener('pointermove', onMove);
@@ -3305,6 +3290,7 @@ window.__ModuleLoader__.load({
                 id: node.id,
                 startX: event.clientX,
                 startY: event.clientY,
+                base: offset,
                 moved: false,
               };
             },
@@ -3314,6 +3300,10 @@ window.__ModuleLoader__.load({
               setCardMenu({ id: node.id, x: event.clientX, y: event.clientY });
             },
             onClick: (event) => {
+              if (suppressClickRef.current) {
+                suppressClickRef.current = false;
+                return;
+              }
               if (!linkMode) return;
               event.stopPropagation();
               if (linkAnchor === null) {
