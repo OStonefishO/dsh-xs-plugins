@@ -539,7 +539,7 @@ window.__ModuleLoader__.load({
       '.xsdd-haxis-stem{position:absolute;left:50%;top:-28px;width:2px;height:28px;margin-left:-1px;background:var(--tone);opacity:.55;}',
       '.xsdd-haxis-card{display:flex;flex-direction:column;gap:7px;padding:13px 15px;border-radius:18px;border:2.5px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1);box-shadow:4px 4px 0 var(--xsdd-ink);transition:transform .16s cubic-bezier(.34,1.56,.64,1),box-shadow .16s ease,border-color .16s ease;}',
       '.xsdd-haxis-item:hover .xsdd-haxis-card{border-color:#FFD400;box-shadow:6px 6px 0 var(--xsdd-ink);}',
-      '.xsdd-haxis-card[data-active="true"]{box-shadow:inset 4px 0 0 #FFD400,4px 4px 0 var(--xsdd-ink);}',
+      '.xsdd-haxis-card[data-active="true"]{box-shadow:inset 3px 0 0 #FFD400,3px 3px 0 var(--xsdd-ink);}',
       '.xsdd-haxis-time{font-size:10px;font-weight:700;color:var(--dsw-alias-label-secondary);}',
       '.xsdd-haxis-title{font-size:12.5px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}',
       '.xsdd-haxis-body{font-size:11px;line-height:1.5;color:var(--dsw-alias-label-secondary);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;}',
@@ -3251,7 +3251,8 @@ window.__ModuleLoader__.load({
             const bx = xOf(indexOf.get(edge.to)) + toOff.x;
             const ay = AXIS_Y + 34 + fromOff.y;
             const by = AXIS_Y + 34 + toOff.y;
-            const lift = Math.min(ay, by) - 26;
+            const span = Math.abs(ax - bx);
+            const lift = Math.min(ay, by) - Math.max(38, Math.min(110, span * 0.16));
             const d = `M ${ax} ${ay} C ${ax} ${lift} ${bx} ${lift} ${bx} ${by}`;
             const ctrlX = (ax + bx) / 2;
             const midX = 0.25 * ax + 0.5 * ctrlX + 0.25 * bx;
@@ -3262,7 +3263,7 @@ window.__ModuleLoader__.load({
                 d,
                 fill: 'none',
                 stroke: 'transparent',
-                strokeWidth: 28,
+                strokeWidth: 34,
                 style: { pointerEvents: 'stroke', cursor: 'pointer' },
                 onPointerEnter: () => setHoverEdge(edge.id),
                 onPointerLeave: () => setHoverEdge((current) => (current === edge.id ? null : current)),
