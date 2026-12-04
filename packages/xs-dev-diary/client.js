@@ -1826,6 +1826,28 @@ window.__ModuleLoader__.load({
           },
           onClose: () => setEdgeMenu(null),
         }) : null,
+        tagMenu !== null ? h(MiniMenu, {
+          key: 'tag-menu',
+          x: tagMenu.x,
+          y: tagMenu.y,
+          title: tagMenu.tag,
+          items: [
+            {
+              key: 'link',
+              label: tagAnchor === tagMenu.tag ? t('menu.cancelLink') : t('menu.linkGroup'),
+              onClick: () => setTagAnchor(tagAnchor === tagMenu.tag ? null : tagMenu.tag),
+            },
+            ...tagLinks
+              .filter((link) => link.from === tagMenu.tag || link.to === tagMenu.tag)
+              .map((link) => ({
+                key: `del-${link.id}`,
+                label: t('menu.cutGroupLink').replace('{tag}', link.from === tagMenu.tag ? link.to : link.from),
+                danger: true,
+                onClick: () => saveTagLinks(tagLinks.filter((item) => item.id !== link.id)),
+              })),
+          ],
+          onClose: () => setTagMenu(null),
+        }) : null,
         nodeMenu !== null ? h(MiniMenu, {
           key: 'node-menu',
           x: nodeMenu.x,
@@ -2643,28 +2665,6 @@ window.__ModuleLoader__.load({
           ]))) : null,
         ]),
         h('div', { key: 'hint', className: 'xsdd-ball-hint' }, t(`ball.mode.${mode}.hint`)),
-        tagMenu !== null ? h(MiniMenu, {
-          key: 'tag-menu',
-          x: tagMenu.x,
-          y: tagMenu.y,
-          title: tagMenu.tag,
-          items: [
-            {
-              key: 'link',
-              label: tagAnchor === tagMenu.tag ? t('menu.cancelLink') : t('menu.linkGroup'),
-              onClick: () => setTagAnchor(tagAnchor === tagMenu.tag ? null : tagMenu.tag),
-            },
-            ...tagLinks
-              .filter((link) => link.from === tagMenu.tag || link.to === tagMenu.tag)
-              .map((link) => ({
-                key: `del-${link.id}`,
-                label: t('menu.cutGroupLink').replace('{tag}', link.from === tagMenu.tag ? link.to : link.from),
-                danger: true,
-                onClick: () => saveTagLinks(tagLinks.filter((item) => item.id !== link.id)),
-              })),
-          ],
-          onClose: () => setTagMenu(null),
-        }) : null,
         ballMenu !== null ? h(MiniMenu, {
           key: 'ball-menu',
           x: ballMenu.x,
